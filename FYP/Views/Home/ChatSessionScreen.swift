@@ -128,6 +128,10 @@ struct ChatSessionsScreen: View {
         }
     }
     
+    var currentStudentId: String {
+        UserDefaults.standard.string(forKey: "student_id") ?? "2023-ARID-0274"
+    }
+
     // ... Keep your existing appbar variable below here ...
     var appbar : some View {
         HStack {
@@ -144,11 +148,16 @@ struct ChatSessionsScreen: View {
                 .fontWeight(.bold)
                 .foregroundColor(.black)
             Spacer()
-            NavigationLink(destination: ProfileView()) {
-                Image(systemName: "person.circle")
-                    .resizable()
-                    .frame(width: 32, height: 32)
-                    .foregroundColor(.blue)
+            
+            HStack(spacing: 12) {
+                NotificationBellView(studentId: currentStudentId)
+                
+                NavigationLink(destination: ProfileView()) {
+                    Image(systemName: "person.circle")
+                        .resizable()
+                        .frame(width: 30, height: 30)
+                        .foregroundColor(.blue)
+                }
             }
         }
         .padding(.horizontal)

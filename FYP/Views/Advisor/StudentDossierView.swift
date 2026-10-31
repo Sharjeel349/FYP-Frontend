@@ -17,6 +17,7 @@ struct StudentDossierView: View {
     @State private var loadErrorMessage: String?
     @State private var selectedTab: DossierTab = .summary
     @State private var showLogNoteSheet = false
+    @State private var showSendMeetingSheet = false
     @State private var newNoteText = ""
     @State private var newActionPlan = ""
     @State private var isSavingNote = false
@@ -131,10 +132,18 @@ struct StudentDossierView: View {
         .sheet(isPresented: $showLogNoteSheet) {
             logNoteModal
         }
+        .sheet(isPresented: $showSendMeetingSheet) {
+            let tid = UserDefaults.standard.integer(forKey: "teacher_id")
+            SendMeetingSheet(
+                studentId: studentId,
+                studentName: dossier?.name ?? "Student",
+                teacherId: tid == 0 ? 15 : tid
+            )
+        }
         .alert("Counseling Note Saved", isPresented: $noteSuccessAlert) {
             Button("OK", role: .cancel) { }
         } message: {
-            Text("The official counseling note and action items have been archived to the database.")
+            Text("The official counseling note has been archived to the database and an in-app notification was dispatched to the student.")
         }
     }
     
@@ -837,7 +846,30 @@ struct StudentDossierView: View {
     
     // MARK: - 5. Bottom Action Buttons
     private var bottomActionButtons: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
+            Button(action: {
+                showSendMeetingSheet = true
+            }) {
+                HStack(spacing: 8) {
+                    Image(systemName: "calendar.badge.clock")
+                        .font(.system(size: 16))
+                    Text("Schedule Meeting / Send Notification")
+                        .font(.system(size: 15, weight: .bold))
+                }
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(
+                    LinearGradient(
+                        colors: [Color(red: 0.18, green: 0.44, blue: 0.88), Color(red: 0.10, green: 0.28, blue: 0.65)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .cornerRadius(14)
+                .shadow(color: Color(red: 0.18, green: 0.44, blue: 0.88).opacity(0.3), radius: 6, x: 0, y: 3)
+            }
+            
             Button(action: {
                 showLogNoteSheet = true
             }) {

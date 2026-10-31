@@ -9,6 +9,7 @@ import SwiftUI
 
 struct AdvisorDashboardView: View {
     @StateObject private var viewModel = TeacherDashboardViewModel()
+    @State private var showBroadcastSheet: Bool = false
     
     let backgroundColor = Color(red: 0.94, green: 0.95, blue: 0.97)
     let cardGradient = LinearGradient(
@@ -54,14 +55,27 @@ struct AdvisorDashboardView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: {
-                        viewModel.loadDashboardData()
-                    }) {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.subheadline)
-                            .foregroundColor(Color(red: 0.14, green: 0.36, blue: 0.58))
+                    HStack(spacing: 14) {
+                        Button(action: {
+                            showBroadcastSheet = true
+                        }) {
+                            Image(systemName: "megaphone.fill")
+                                .font(.subheadline)
+                                .foregroundColor(Color(red: 0.55, green: 0.25, blue: 0.82))
+                        }
+                        
+                        Button(action: {
+                            viewModel.loadDashboardData()
+                        }) {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.subheadline)
+                                .foregroundColor(Color(red: 0.14, green: 0.36, blue: 0.58))
+                        }
                     }
                 }
+            }
+            .sheet(isPresented: $showBroadcastSheet) {
+                BroadcastNotificationSheet(teacherId: viewModel.teacherId)
             }
         }
     }
@@ -207,6 +221,38 @@ struct AdvisorDashboardView: View {
                     Image(systemName: "chevron.right")
                         .font(.caption)
                         .foregroundColor(.gray)
+                }
+                .padding(14)
+                .background(Color.white)
+                .cornerRadius(12)
+                .shadow(color: .black.opacity(0.04), radius: 4, x: 0, y: 2)
+            }
+            
+            Button(action: {
+                showBroadcastSheet = true
+            }) {
+                HStack(spacing: 14) {
+                    ZStack {
+                        Circle()
+                            .fill(LinearGradient(colors: [Color.purple, Color.indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .frame(width: 36, height: 36)
+                        Image(systemName: "megaphone.fill")
+                            .foregroundColor(.white)
+                            .font(.system(size: 14))
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Broadcast Announcement to All Students")
+                            .font(.subheadline)
+                            .fontWeight(.bold)
+                            .foregroundColor(.black)
+                        Text("Notify all advisees with an in-app announcement")
+                            .font(.caption2)
+                            .foregroundColor(.gray)
+                    }
+                    Spacer()
+                    Image(systemName: "paperplane.fill")
+                        .font(.subheadline)
+                        .foregroundColor(Color.purple)
                 }
                 .padding(14)
                 .background(Color.white)
