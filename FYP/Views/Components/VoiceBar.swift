@@ -19,45 +19,141 @@ struct VoiceInputBar: View {
     
     var body: some View {
         VStack(spacing: 5) {
-            HStack {
+            HStack(spacing: 8) {
+                // Brain Profile Button (Left)
                 Button(action: {
                 }) {
+                    Image(systemName: "brain.head.profile")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundColor(.green)
+                        .frame(width: 36, height: 36)
+                        .background(Color.white.opacity(0.9))
+                        .clipShape(Circle())
+                        .shadow(color: .black.opacity(0.08), radius: 2, x: 0, y: 1)
+                }
+                .padding(.leading, 8)
+
+                if vm.isRecording {
+                    // MARK: - Recording Active Mode
+                    HStack(spacing: 10) {
+                        Button(action: {
+                            withAnimation(.spring()) {
+                                vm.cancelRecording()
+                            }
+                        }) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundColor(.white)
+                                .frame(width: 30, height: 30)
+                                .background(Color.black.opacity(0.35))
+                                .clipShape(Circle())
+                        }
+
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(Color.red)
+                                .frame(width: 9, height: 9)
+
+                            Text("Recording...")
+                                .font(.subheadline)
+                                .foregroundColor(.white)
+                                .fontWeight(.medium)
+
+                            Text(String(format: "%02d:%02d", vm.secondsElapsed / 60, vm.secondsElapsed % 60))
+                                .font(.system(.subheadline, design: .monospaced))
+                                .foregroundColor(.white)
+                                .fontWeight(.bold)
+                        }
+
+                        Spacer()
+
+                        Button {
+                            withAnimation(.spring()) {
+                                vm.toggleRecording()
+                            }
+                        } label: {
+                            ZStack {
+                                Circle()
+                                    .fill(Color.red)
+                                    .frame(width: 44, height: 44)
+                                    .shadow(radius: 3)
+
+                                Image(systemName: "stop.fill")
+                                    .font(.title3)
+                                    .foregroundColor(.white)
+                            }
+                        }
+                        .disabled(vm.isUploading)
+                        .padding(.trailing, 8)
+                    }
+                    .frame(height: 52)
+                } else {
+                    // MARK: - Normal Text & Voice Mode
                     HStack(spacing: 8) {
-                        Image(systemName: "brain.head.profile")
-                            .font(.system(size: 24))
-                            .foregroundColor(.green)
+                        // Text Field for Typing Messages
+                        TextField("Ask advisor or type message...", text: $vm.inputText)
+                            .font(.system(size: 15))
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 20))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 20)
+                                    .stroke(Color.gray.opacity(0.25), lineWidth: 1)
+                            )
+                            .disabled(vm.isUploading)
+                            .onSubmit {
+                                if !vm.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    vm.sendTextMessage()
+                                }
+                            }
+
+                        // Mic Button (Tap to record voice)
+                        Button {
+                            withAnimation(.spring()) {
+                                vm.toggleRecording()
+                            }
+                        } label: {
+                            ZStack {
+                                Circle()
+                                    .fill(Color.white)
+                                    .frame(width: 40, height: 40)
+                                    .shadow(color: .black.opacity(0.12), radius: 2, x: 0, y: 1)
+
+                                Image(systemName: "mic.fill")
+                                    .font(.system(size: 17))
+                                    .foregroundColor(.blue)
+                            }
+                        }
+                        .disabled(vm.isUploading)
+                        .opacity(vm.isUploading ? 0.5 : 1)
+
+                        // Send Button (Only shown when text is entered)
+                        if !vm.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Button {
+                                vm.sendTextMessage()
+                            } label: {
+                                ZStack {
+                                    Circle()
+                                        .fill(Color.blue)
+                                        .frame(width: 40, height: 40)
+                                        .shadow(color: .black.opacity(0.15), radius: 3, x: 0, y: 1)
+
+                                    Image(systemName: "arrow.up")
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundColor(.white)
+                                }
+                            }
+                            .disabled(vm.isUploading)
+                            .transition(.scale.combined(with: .opacity))
+                        }
                     }
-                    .padding(.leading, 30) // Kept your original padding
+                    .padding(.trailing, 8)
                 }
-                Spacer()
-                
-                // Mic Button (Centered)
-                Button {
-                    vm.toggleRecording()
-                } label: {
-                    ZStack {
-                        Circle()
-                            .fill(vm.isRecording ? Color.red : Color.white)
-                            .frame(width: 60, height: 60)
-                            .shadow(radius: 4)
-                        
-                        Image(systemName: vm.isRecording ? "stop.fill" : "mic")
-                            .font(.title2)
-                            .foregroundColor(vm.isRecording ? .white : .black)
-                    }
-                }
-                .disabled(vm.isUploading)
-                .opacity(vm.isUploading ? 0.6 : 1)
-                .offset(y: 0) // Slight pop-up effect
-                
-                Spacer()
-                
-                // Empty view to balance the layout centered
-                Color.clear
-                    .frame(width: 24, height: 24)
-                    .padding(.trailing, 30)
             }
-            .frame(height: 80)
+            .frame(minHeight: 64)
+            .padding(.vertical, 4)
             .background(
                 RoundedRectangle(cornerRadius: 20)
                     .fill(

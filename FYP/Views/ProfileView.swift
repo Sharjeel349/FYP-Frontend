@@ -10,6 +10,7 @@ import SwiftUI
 
 struct ProfileView: View {
     @StateObject private var viewModel = ProfileViewModel()
+    @State private var showVoiceSettings = false
     
     // Use a very light gray/blue background matching your screenshot
     let backgroundColor = Color.main
@@ -128,6 +129,47 @@ struct ProfileView: View {
                         }
                         .padding(.horizontal)
                         
+                        // 4. Voice Settings Button (Opens Slider Bottom Sheet)
+                        Button(action: {
+                            showVoiceSettings = true
+                        }) {
+                            HStack(spacing: 16) {
+                                Circle()
+                                    .fill(Color.white)
+                                    .frame(width: 45, height: 45)
+                                    .shadow(color: .black.opacity(0.05), radius: 3, x: 0, y: 2)
+                                    .overlay(
+                                        Image(systemName: "waveform")
+                                            .foregroundColor(Color(red: 0.14, green: 0.36, blue: 0.58))
+                                            .font(.system(size: 20))
+                                    )
+                                
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Advisor Voice Settings")
+                                        .font(.subheadline)
+                                        .fontWeight(.bold)
+                                        .foregroundColor(.black)
+                                    
+                                    Text("Tap to test & select preferred voice")
+                                        .font(.caption)
+                                        .foregroundColor(.gray)
+                                }
+                                
+                                Spacer()
+                                
+                                Image(systemName: "chevron.right")
+                                    .foregroundColor(.gray)
+                                    .font(.caption)
+                            }
+                            .padding()
+                            .background(Color.white)
+                            .cornerRadius(12)
+                            .shadow(color: .black.opacity(0.05), radius: 5, x: 0, y: 2)
+                            .padding(.horizontal)
+                        }
+                        
+
+
                         Spacer()
                     }
                 }
@@ -139,6 +181,11 @@ struct ProfileView: View {
         // Fetch data when the view appears
         .task {
             await viewModel.loadProfile()
+        }
+        .sheet(isPresented: $showVoiceSettings) {
+            VoiceSettingsSheet()
+                .presentationDetents([.fraction(0.88), .large])
+                .presentationDragIndicator(.visible)
         }
     }
 }

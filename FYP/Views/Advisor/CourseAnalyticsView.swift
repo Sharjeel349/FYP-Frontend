@@ -1,0 +1,425 @@
+//
+//  CourseAnalyticsView.swift
+//  FYP
+//
+//  Course Analytics & Grade Bell Curve Distribution Screen
+//  100% Real Database Offerings & Enrolment Data
+//
+
+import SwiftUI
+
+struct CourseAnalyticsView: View {
+    let courses: [CourseOfferingItem]
+    
+    @State private var selectedIndex = 0
+    @State private var animateBars = false
+    
+    // Stitch Theme Colors
+    private let pageBackground = Color(red: 0.96, green: 0.98, blue: 1.0)
+    private let cardBackground = Color.white
+    private let primaryGradient = LinearGradient(
+        gradient: Gradient(colors: [
+            Color(red: 0.14, green: 0.36, blue: 0.58),
+            Color(red: 0.04, green: 0.11, blue: 0.18)
+        ]),
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
+    
+    var body: some View {
+        ZStack {
+            pageBackground.ignoresSafeArea()
+            
+            if courses.isEmpty {
+                VStack(spacing: 12) {
+                    Image(systemName: "chart.bar.xaxis")
+                        .font(.system(size: 40))
+                        .foregroundColor(.gray.opacity(0.6))
+                    Text("No Assigned Course Offerings")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(Color(red: 0.09, green: 0.11, blue: 0.13))
+                    Text("No active courses assigned to this instructor in the database.")
+                        .font(.system(size: 13))
+                        .foregroundColor(.gray)
+                }
+                .padding(30)
+            } else {
+                let validIndex = min(selectedIndex, max(0, courses.count - 1))
+                let currentCourse = courses[validIndex]
+                
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 16) {
+                        
+                        // 1. Sub-Header & Scope Filter
+                        scopeFilterSection(course: currentCourse)
+                        
+                        // 2. Horizontal Course Selector Pills
+                        courseSelectorPills
+                        
+                        // 3. Course KPI Hero Card (Enrolled, Avg GPA, Pass Rate)
+                        courseKpiHeroCard(course: currentCourse)
+                        
+                        // 4. Grade Bell Curve Distribution Card
+                        bellCurveDistributionCard(course: currentCourse)
+                        
+                        // 5. Students Needing Support Warning Card
+                        supportWarningCard(course: currentCourse)
+                        
+                        Spacer(minLength: 28)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                }
+            }
+        }
+        .navigationTitle("Course Analytics")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.8)) {
+                animateBars = true
+            }
+        }
+    }
+    
+    // MARK: - 1. Scope Filter Section
+    private func scopeFilterSection(course: CourseOfferingItem) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("COHORT DIAGNOSTICS")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.gray)
+                Text(course.courseTitle ?? "Course Analytics")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundColor(Color(red: 0.09, green: 0.11, blue: 0.13))
+            }
+            
+            Spacer()
+            
+            HStack(spacing: 4) {
+                Text(course.sectionCode ?? "Section")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(Color(red: 0.0, green: 0.27, blue: 0.47))
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(Color(red: 0.0, green: 0.27, blue: 0.47))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color(red: 0.89, green: 0.92, blue: 0.96))
+            .cornerRadius(16)
+        }
+    }
+    
+    // MARK: - 2. Dynamic Course Selector Pills
+    private var courseSelectorPills: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(0..<courses.count, id: \.self) { idx in
+                    let c = courses[idx]
+                    let isSel = selectedIndex == idx
+                    let code = c.courseId ?? "CS"
+                    let title = c.courseTitle ?? "Course"
+                    
+                    Button(action: {
+                        withAnimation {
+                            selectedIndex = idx
+                        }
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "book.closed.fill")
+                                .font(.system(size: 13))
+                            Text("\(code): \(title)")
+                                .font(.system(size: 13, weight: isSel ? .bold : .medium))
+                        }
+                        .foregroundColor(isSel ? .white : Color(red: 0.35, green: 0.4, blue: 0.48))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(
+                            Group {
+                                if isSel {
+                                    primaryGradient
+                                } else {
+                                    cardBackground
+                                }
+                            }
+                        )
+                        .cornerRadius(20)
+                        .shadow(color: Color.black.opacity(isSel ? 0.12 : 0.03), radius: 4, x: 0, y: 2)
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+    
+    // MARK: - 3. Course KPI Hero Card
+    private func courseKpiHeroCard(course: CourseOfferingItem) -> some View {
+        let grades = course.gradeDistribution ?? [:]
+        let cntA = grades["A"] ?? 0
+        let cntB = grades["B"] ?? 0
+        let cntC = grades["C"] ?? 0
+        let cntD = grades["D"] ?? 0
+        let cntF = grades["F"] ?? 0
+        let totalGraded = cntA + cntB + cntC + cntD + cntF
+        
+        let enrolled = course.enrolledCount ?? totalGraded
+        let avgGpa = totalGraded > 0 ? (Double(cntA * 4 + cntB * 3 + cntC * 2 + cntD * 1) / Double(totalGraded)) : 0.0
+        let passRate = totalGraded > 0 ? Int(round(Double(cntA + cntB + cntC + cntD) / Double(totalGraded) * 100.0)) : 100
+        
+        return VStack(spacing: 14) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(course.courseTitle ?? "Course Offering")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(Color(red: 0.09, green: 0.11, blue: 0.13))
+                    HStack(spacing: 4) {
+                        Image(systemName: "graduationcap.fill")
+                            .font(.system(size: 11))
+                            .foregroundColor(.gray)
+                        Text("\(course.courseId ?? "") • Section \(course.sectionCode ?? "") • \(course.creditHours ?? 3) Credits")
+                            .font(.system(size: 12))
+                            .foregroundColor(.gray)
+                    }
+                }
+                Spacer()
+                Text(course.session ?? "Active Term")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(Color(red: 0.22, green: 0.28, blue: 0.35))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color(red: 0.83, green: 0.89, blue: 0.98))
+                    .cornerRadius(8)
+            }
+            
+            // 3-Column Stats Grid
+            HStack(spacing: 8) {
+                // Enrolled
+                VStack(spacing: 3) {
+                    Text("ENROLLED")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.gray)
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text("\(enrolled)")
+                            .font(.system(size: 24, weight: .heavy))
+                            .foregroundColor(Color(red: 0.09, green: 0.11, blue: 0.13))
+                        Text("std")
+                            .font(.system(size: 10))
+                            .foregroundColor(.gray)
+                    }
+                    Text("Active DB")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(Color(red: 0.06, green: 0.73, blue: 0.51))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                
+                // Avg GPA (Highlighted Center Tile)
+                VStack(spacing: 3) {
+                    Text("AVG GPA")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(Color(red: 0.0, green: 0.27, blue: 0.47))
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(String(format: "%.2f", avgGpa))
+                            .font(.system(size: 24, weight: .heavy))
+                            .foregroundColor(Color(red: 0.0, green: 0.27, blue: 0.47))
+                        Text("/4.0")
+                            .font(.system(size: 10))
+                            .foregroundColor(Color(red: 0.0, green: 0.27, blue: 0.47))
+                    }
+                    Text(gpaGradeLabel(gpa: avgGpa))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(Color(red: 0.25, green: 0.3, blue: 0.38))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .background(Color(red: 0.93, green: 0.96, blue: 0.98))
+                .cornerRadius(10)
+                
+                // Pass Rate
+                VStack(spacing: 3) {
+                    Text("PASS RATE")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.gray)
+                    HStack(alignment: .firstTextBaseline, spacing: 1) {
+                        Text("\(passRate)")
+                            .font(.system(size: 24, weight: .heavy))
+                            .foregroundColor(Color(red: 0.09, green: 0.11, blue: 0.13))
+                        Text("%")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(Color(red: 0.09, green: 0.11, blue: 0.13))
+                    }
+                    HStack(spacing: 2) {
+                        Image(systemName: passRate >= 80 ? "arrow.up.right" : "arrow.down.right")
+                            .font(.system(size: 9, weight: .bold))
+                        Text(passRate >= 80 ? "Healthy" : "Attention")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .foregroundColor(passRate >= 80 ? Color(red: 0.06, green: 0.73, blue: 0.51) : Color(red: 0.85, green: 0.15, blue: 0.15))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            }
+        }
+        .padding(16)
+        .background(cardBackground)
+        .cornerRadius(16)
+        .shadow(color: Color.black.opacity(0.04), radius: 6, x: 0, y: 2)
+    }
+    
+    // MARK: - 4. Grade Bell Curve Distribution Card
+    private func bellCurveDistributionCard(course: CourseOfferingItem) -> some View {
+        let grades = course.gradeDistribution ?? [:]
+        let cntA = grades["A"] ?? 0
+        let cntB = grades["B"] ?? 0
+        let cntC = grades["C"] ?? 0
+        let cntD = grades["D"] ?? 0
+        let cntF = grades["F"] ?? 0
+        let total = max(cntA + cntB + cntC + cntD + cntF, 1)
+        let maxVal = max(cntA, max(cntB, max(cntC, max(cntD, max(cntF, 1)))))
+        
+        let atRiskCount = cntD + cntF
+        
+        return VStack(spacing: 14) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text("Bell Curve Grade Distribution")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(Color(red: 0.09, green: 0.11, blue: 0.13))
+                        Image(systemName: "info.circle")
+                            .font(.system(size: 12))
+                            .foregroundColor(.gray)
+                    }
+                    Text("Real Database Enrollments (\(total) Students Graded)")
+                        .font(.system(size: 12))
+                        .foregroundColor(.gray)
+                }
+                Spacer()
+                Text("Standard Scale")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(.gray)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color(red: 0.91, green: 0.93, blue: 0.96))
+                    .cornerRadius(8)
+            }
+            
+            // Bars Flex Grid
+            HStack(alignment: .bottom, spacing: 14) {
+                barColumn(grade: "A", points: "4.0", count: cntA, total: total, maxVal: maxVal, color: Color(red: 0.0, green: 0.27, blue: 0.47))
+                barColumn(grade: "B", points: "3.0", count: cntB, total: total, maxVal: maxVal, color: Color(red: 0.14, green: 0.36, blue: 0.58))
+                barColumn(grade: "C", points: "2.0", count: cntC, total: total, maxVal: maxVal, color: Color(red: 0.31, green: 0.52, blue: 0.75))
+                barColumn(grade: "D", points: "1.0", count: cntD, total: total, maxVal: maxVal, color: Color(red: 0.72, green: 0.78, blue: 0.87))
+                barColumn(grade: "F", points: "0.0", count: cntF, total: total, maxVal: maxVal, color: Color(red: 0.85, green: 0.15, blue: 0.15))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 10)
+            
+            // Median Annotation Banner
+            HStack {
+                HStack(spacing: 6) {
+                    Image(systemName: "chart.line.uptrend.xyaxis")
+                        .font(.system(size: 13))
+                        .foregroundColor(Color(red: 0.0, green: 0.27, blue: 0.47))
+                    Text("Top Cohort: \(cntA) A's • \(cntB) B's")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(Color(red: 0.09, green: 0.11, blue: 0.13))
+                }
+                Spacer()
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(atRiskCount > 0 ? Color(red: 0.85, green: 0.15, blue: 0.15) : Color(red: 0.06, green: 0.73, blue: 0.51))
+                        .frame(width: 6, height: 6)
+                    Text(atRiskCount > 0 ? "\(atRiskCount) At Failure Risk" : "0 Failure Risk")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(atRiskCount > 0 ? Color(red: 0.85, green: 0.15, blue: 0.15) : Color(red: 0.06, green: 0.73, blue: 0.51))
+                }
+            }
+            .padding(10)
+            .background(Color(red: 0.94, green: 0.96, blue: 0.98))
+            .cornerRadius(10)
+        }
+        .padding(16)
+        .background(cardBackground)
+        .cornerRadius(16)
+        .shadow(color: Color.black.opacity(0.04), radius: 6, x: 0, y: 2)
+    }
+    
+    private func barColumn(grade: String, points: String, count: Int, total: Int, maxVal: Int, color: Color) -> some View {
+        let pct = total > 0 ? Int(round(Double(count) / Double(total) * 100.0)) : 0
+        let targetHeight = CGFloat(count) / CGFloat(maxVal) * 120.0 + 16.0
+        
+        return VStack(spacing: 4) {
+            Text("\(count)")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundColor(color)
+            
+            ZStack(alignment: .bottom) {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(color)
+                    .frame(width: 36, height: animateBars ? targetHeight : 16)
+                
+                if count > 0 {
+                    Text("\(pct)%")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(.white)
+                        .padding(.bottom, 4)
+                }
+            }
+            
+            VStack(spacing: 1) {
+                Text(grade)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(Color(red: 0.09, green: 0.11, blue: 0.13))
+                Text(points)
+                    .font(.system(size: 9))
+                    .foregroundColor(.gray)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+    
+    // MARK: - 5. Support Warning Card
+    private func supportWarningCard(course: CourseOfferingItem) -> some View {
+        let grades = course.gradeDistribution ?? [:]
+        let cntD = grades["D"] ?? 0
+        let cntF = grades["F"] ?? 0
+        let atRisk = cntD + cntF
+        let title = course.courseTitle ?? "this course"
+        
+        return HStack(spacing: 12) {
+            Circle()
+                .fill(atRisk > 0 ? Color(red: 1.0, green: 0.85, blue: 0.85) : Color(red: 0.85, green: 0.98, blue: 0.90))
+                .frame(width: 36, height: 36)
+                .overlay(
+                    Image(systemName: atRisk > 0 ? "exclamationmark.triangle.fill" : "checkmark.seal.fill")
+                        .font(.system(size: 16))
+                        .foregroundColor(atRisk > 0 ? Color(red: 0.85, green: 0.15, blue: 0.15) : Color(red: 0.06, green: 0.73, blue: 0.51))
+                )
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text(atRisk > 0 ? "Students Needing Support" : "Satisfactory Cohort Standing")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(Color(red: 0.09, green: 0.11, blue: 0.13))
+                Text(atRisk > 0 ? "\(atRisk) students have D or F grades in \(title). Academic counseling recommended." : "All enrolled students have satisfactory passing grades in \(title).")
+                    .font(.system(size: 12))
+                    .foregroundColor(Color(red: 0.35, green: 0.4, blue: 0.48))
+                    .lineSpacing(2)
+            }
+            
+            Spacer()
+        }
+        .padding(14)
+        .background(cardBackground)
+        .cornerRadius(14)
+        .shadow(color: Color.black.opacity(0.04), radius: 6, x: 0, y: 2)
+    }
+    
+    private func gpaGradeLabel(gpa: Double) -> String {
+        if gpa >= 3.67 { return "Grade: A" }
+        if gpa >= 3.00 { return "Grade: B" }
+        if gpa >= 2.00 { return "Grade: C" }
+        if gpa >= 1.00 { return "Grade: D" }
+        return "Grade: F"
+    }
+}

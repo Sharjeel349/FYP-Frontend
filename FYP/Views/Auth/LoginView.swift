@@ -16,26 +16,46 @@ struct LoginView: View {
     @State private var showServerConfig: Bool = false
     
     var body: some View {
-            // 2. Setup navigation to your home screen
-            NavigationStack {
-                VStack {
-                    topCard
-                    formCard
-                    Spacer()
+        // 2. Setup navigation to your home screen
+        NavigationStack {
+            ZStack {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        hideKeyboard()
+                    }
+
+                ScrollView(showsIndicators: false) {
+                    VStack {
+                        topCard
+                        formCard
+                        Spacer(minLength: 20)
+                    }
+                    .padding(.horizontal)
                 }
-                .padding(.horizontal)
-                // Navigate to Home when login is successful
-                .navigationDestination(isPresented: $viewModel.navigateToHome) {
-                    ChatSessionsScreen() // Replace with your actual home view
+                .scrollDismissesKeyboard(.interactively)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                hideKeyboard()
+            }
+            // Navigate to Home when login is successful
+            .navigationDestination(isPresented: $viewModel.navigateToHome) {
+                if viewModel.loggedInRole == "Teacher" {
+                    AdvisorDashboardView()
+                        .navigationBarBackButtonHidden()
+                } else {
+                    ChatSessionsScreen()
                         .navigationBarBackButtonHidden()
                 }
-                .sheet(isPresented: $showServerConfig) {
-                    ServerConfigSheet()
-                        .presentationDetents([.medium, .height(380)])
-                        .presentationDragIndicator(.visible)
-                }
+            }
+            .sheet(isPresented: $showServerConfig) {
+                ServerConfigSheet()
+                    .presentationDetents([.medium, .height(380)])
+                    .presentationDragIndicator(.visible)
             }
         }
+    }
     var topCard:some View {
         ZStack{
             Image("Selection")
@@ -142,3 +162,10 @@ struct LoginView: View {
             .shadow(color: Color.black.opacity(0.5), radius: 6, x: 0, y: 5)
         }
     }
+
+extension View {
+    func hideKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+}
+

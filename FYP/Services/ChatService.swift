@@ -66,4 +66,16 @@ class ChatService {
         let newSession = try JSONDecoder().decode(NewSessionResponse.self, from: data)
         return newSession.session_id
     }
+
+    func sendTextMessage(sessionId: Int, message: String, emotion: String = "Neutral", studentId: String? = nil) async throws -> VoiceResponse {
+        var body: [String: Any] = [
+            "message": message,
+            "emotion": emotion
+        ]
+        if let studentId = studentId {
+            body["student_id"] = studentId
+        }
+        let data = try await network.request(url: "/\(sessionId)/text", method: "POST", body: body)
+        return try JSONDecoder().decode(VoiceResponse.self, from: data)
+    }
 }

@@ -14,6 +14,7 @@ class VoiceViewModel: NSObject, ObservableObject {
     @Published var liveReply = ""
     @Published var lastError: String?
     @Published var newVoiceResponse: VoiceResponse?
+    @Published var inputText: String = ""
 
     var sessionId: Int?
 
@@ -24,6 +25,71 @@ class VoiceViewModel: NSObject, ObservableObject {
 
     func toggleRecording() {
         isRecording ? stopRecording() : startRecording()
+    }
+
+    func cancelRecording() {
+        audioRecorder?.stop()
+        isRecording = false
+        stopTimer()
+        clearLivePreview()
+    }
+
+    func sendTextMessage(text: String? = nil) {
+        let content = (text ?? inputText).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !content.isEmpty else { return }
+
+        inputText = ""
+        isUploading = true
+        statusText = "Advisor is thinking..."
+        liveTranscript = content
+        liveReply = ""
+        lastError = nil
+
+        Task {
+            do {
+                var activeId = sessionId
+                if activeId == nil {
+                    guard let studentId = UserDefaults.standard.string(
+                        forKey: "student_id"
+                    ) else {
+                        throw NSError(
+                            domain: "TextChat",
+                            code: 1,
+                            userInfo: [
+                                NSLocalizedDescriptionKey: "No student account is available."
+                            ]
+                        )
+                    }
+                    activeId = try await ChatService.shared.createNewSession(
+                        studentId: studentId
+                    )
+                    sessionId = activeId
+                }
+
+                guard let finalSessionId = activeId else {
+                    throw NSError(
+                        domain: "TextChat",
+                        code: 2,
+                        userInfo: [NSLocalizedDescriptionKey: "No chat session is available."]
+                    )
+                }
+
+                let studentId = UserDefaults.standard.string(forKey: "student_id")
+                let response = try await ChatService.shared.sendTextMessage(
+                    sessionId: finalSessionId,
+                    message: content,
+                    studentId: studentId
+                )
+
+                newVoiceResponse = response
+                isUploading = false
+                statusText = ""
+            } catch {
+                isUploading = false
+                statusText = ""
+                lastError = error.localizedDescription
+            }
+        }
     }
 
     private func startRecording() {

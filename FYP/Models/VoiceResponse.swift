@@ -13,7 +13,7 @@ import SwiftUI
 struct VoiceResponse: Codable ,Equatable{
     let userText: String
     let botText: String
-    let userAudioUrl: String
+    let userAudioUrl: String?
     let botAudioUrl: String?
     let emotion: String
     

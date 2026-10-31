@@ -1,12 +1,7 @@
-//
-//  LoginViewModel.swift
-//  FYP
-//
-//  Created by Sharjeel Ahmed on 27/03/2026.
-//
 import Foundation
 import SwiftUI
-import Combine 
+import Combine
+
 @MainActor
 class LoginViewModel: ObservableObject {
     @Published var email = ""
@@ -16,6 +11,7 @@ class LoginViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var errorMessage: String?
     @Published var navigateToHome = false
+    @Published var loggedInRole: String = "Student"
     
     func performLogin() async {
         guard !email.isEmpty, !password.isEmpty else {
@@ -28,8 +24,9 @@ class LoginViewModel: ObservableObject {
         
         do {
             let response = try await AuthService.shared.login(email: email, password: password)
-            print("Successfully logged in as: \(response.name)")
-            navigateToHome = true
+            print("Successfully logged in as: \(response.name) with role \(response.role)")
+            self.loggedInRole = response.role
+            self.navigateToHome = true
         } catch {
             errorMessage = error.localizedDescription
         }

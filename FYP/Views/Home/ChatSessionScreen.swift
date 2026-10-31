@@ -22,20 +22,42 @@ struct ChatSessionsScreen: View {
                 VStack(spacing: 0) {
                     appbar
                     
-                    ScrollView {
-                        VStack(spacing: 20) {
-                            if activeSessionId == nil {
-                                Text("Start a new session with the Advisor")
-                                    .foregroundColor(.gray)
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(spacing: 16) {
+                                if activeSessionId == nil && messages.isEmpty {
+                                    VStack(spacing: 8) {
+                                        Image(systemName: "bubble.left.and.bubble.right.fill")
+                                            .font(.system(size: 38))
+                                            .foregroundColor(.gray.opacity(0.5))
+                                        Text("Start a conversation with the Advisor")
+                                            .font(.headline)
+                                            .foregroundColor(.gray)
+                                        Text("Type a message or use voice below")
+                                            .font(.caption)
+                                            .foregroundColor(.gray.opacity(0.8))
+                                    }
                                     .padding(.top, 50)
-                            } else {
-                                ForEach(messages) { message in
-                                    MessageBubble(message: message, bubbleWidth: geometry.size.width * 0.75)
+                                } else {
+                                    ForEach(messages) { message in
+                                        MessageBubble(message: message, bubbleWidth: geometry.size.width * 0.75)
+                                            .id(message.id)
+                                    }
+                                }
+                            }
+                            .padding()
+                            .padding(.bottom, 20)
+                        }
+                        .onTapGesture {
+                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        }
+                        .onChange(of: messages.count) {
+                            if let lastId = messages.last?.id {
+                                withAnimation(.easeOut(duration: 0.3)) {
+                                    proxy.scrollTo(lastId, anchor: .bottom)
                                 }
                             }
                         }
-                        .padding()
-                        .padding(.bottom, 100)
                     }
                     .task(id: activeSessionId) {
                         guard let sessionId = activeSessionId else {
