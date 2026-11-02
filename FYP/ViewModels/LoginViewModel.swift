@@ -26,6 +26,11 @@ class LoginViewModel: ObservableObject {
             let response = try await AuthService.shared.login(email: email, password: password)
             print("Successfully logged in as: \(response.name) with role \(response.role)")
             self.loggedInRole = response.role
+            
+            if response.role.lowercased() == "student" {
+                NotificationManager.shared.resetAndStartMonitoring()
+            }
+            
             self.navigateToHome = true
         } catch {
             errorMessage = error.localizedDescription

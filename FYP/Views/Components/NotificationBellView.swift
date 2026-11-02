@@ -9,12 +9,11 @@ import SwiftUI
 
 struct NotificationBellView: View {
     let studentId: String
-    @State private var unreadCount: Int = 0
-    @State private var showSheet: Bool = false
+    @ObservedObject private var manager = NotificationManager.shared
     
     var body: some View {
         Button(action: {
-            showSheet = true
+            manager.openNotificationCenter()
         }) {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: "bell.fill")
@@ -22,13 +21,13 @@ struct NotificationBellView: View {
                     .foregroundColor(Color(red: 0.14, green: 0.36, blue: 0.58))
                     .padding(6)
                 
-                if unreadCount > 0 {
+                if manager.unreadCount > 0 {
                     ZStack {
                         Circle()
                             .fill(Color.red)
                             .frame(width: 10, height: 10)
                         
-                        // Subtle pulsing effect for attention
+                        // Subtle white border for crisp contrast
                         Circle()
                             .stroke(Color.white, lineWidth: 1.5)
                             .frame(width: 10, height: 10)
@@ -38,28 +37,12 @@ struct NotificationBellView: View {
                 }
             }
         }
-        .sheet(isPresented: $showSheet, onDismiss: {
-            refreshUnreadCount()
-        }) {
-            NotificationsSheet(studentId: studentId, unreadCount: $unreadCount)
-        }
-        .task {
-            refreshUnreadCount()
-        }
-    }
-    
-    private func refreshUnreadCount() {
-        Task {
-            do {
-                let count = try await NotificationService.shared.fetchUnreadCount(studentId: studentId)
-                await MainActor.run {
-                    withAnimation {
-                        self.unreadCount = count
-                    }
-                }
-            } catch {
-                // Silently ignore or retry later
+        .sheet(isPresented: $manager.showNotificationsSheet, onDismiss: {
+            Task {
+                await manager.checkNotifications(isInitial: false)
             }
+        }) {
+            NotificationsSheet(studentId: studentId, unreadCount: $manager.unreadCount)
         }
     }
 }

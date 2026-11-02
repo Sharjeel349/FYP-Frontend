@@ -10,105 +10,143 @@ struct ChatSessionsScreen: View {
     @State private var showMenu = false
     @State private var activeSessionId: Int? = nil
     @State private var messages: [ChatMessage] = []
+    @ObservedObject private var notificationManager = NotificationManager.shared
     
     var body: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
             let menuWidth = width * 0.75
             
-            ZStack(alignment: .bottom) {
-                Color.main.ignoresSafeArea()
-                
-                VStack(spacing: 0) {
-                    appbar
+            ZStack(alignment: .top) {
+                // 1. Main Chat Interface
+                ZStack(alignment: .bottom) {
+                    Color.main.ignoresSafeArea()
                     
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            VStack(spacing: 16) {
-                                if activeSessionId == nil && messages.isEmpty {
-                                    VStack(spacing: 8) {
-                                        Image(systemName: "bubble.left.and.bubble.right.fill")
-                                            .font(.system(size: 38))
-                                            .foregroundColor(.gray.opacity(0.5))
-                                        Text("Start a conversation with the Advisor")
-                                            .font(.headline)
-                                            .foregroundColor(.gray)
-                                        Text("Type a message or use voice below")
-                                            .font(.caption)
-                                            .foregroundColor(.gray.opacity(0.8))
+                    VStack(spacing: 0) {
+                        appbar
+                        
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                VStack(spacing: 16) {
+                                    if activeSessionId == nil && messages.isEmpty {
+                                        VStack(spacing: 8) {
+                                            Image(systemName: "bubble.left.and.bubble.right.fill")
+                                                .font(.system(size: 38))
+                                                .foregroundColor(.gray.opacity(0.5))
+                                            Text("Start a conversation with the Advisor")
+                                                .font(.headline)
+                                                .foregroundColor(.gray)
+                                            Text("Type a message or use voice below")
+                                                .font(.caption)
+                                                .foregroundColor(.gray.opacity(0.8))
+                                        }
+                                        .padding(.top, 50)
+                                    } else {
+                                        ForEach(messages) { message in
+                                            MessageBubble(message: message, bubbleWidth: geometry.size.width * 0.75)
+                                                .id(message.id)
+                                        }
                                     }
-                                    .padding(.top, 50)
-                                } else {
-                                    ForEach(messages) { message in
-                                        MessageBubble(message: message, bubbleWidth: geometry.size.width * 0.75)
-                                            .id(message.id)
+                                }
+                                .padding()
+                                .padding(.bottom, 20)
+                            }
+                            .onTapGesture {
+                                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                            }
+                            .onChange(of: messages.count) {
+                                if let lastId = messages.last?.id {
+                                    withAnimation(.easeOut(duration: 0.3)) {
+                                        proxy.scrollTo(lastId, anchor: .bottom)
                                     }
                                 }
                             }
-                            .padding()
-                            .padding(.bottom, 20)
                         }
-                        .onTapGesture {
-                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                        }
-                        .onChange(of: messages.count) {
-                            if let lastId = messages.last?.id {
-                                withAnimation(.easeOut(duration: 0.3)) {
-                                    proxy.scrollTo(lastId, anchor: .bottom)
-                                }
+                        .task(id: activeSessionId) {
+                            guard let sessionId = activeSessionId else {
+                                await MainActor.run { self.messages = [] }
+                                return
                             }
-                        }
-                    }
-                    .task(id: activeSessionId) {
-                        guard let sessionId = activeSessionId else {
-                            await MainActor.run { self.messages = [] }
-                            return
+                            
+                            do {
+                                let fetched = try await ChatService.shared.fetchMessages(for: sessionId)
+                                await MainActor.run {
+                                    self.messages = fetched
+                                }
+                            } catch {
+                                print("Failed to load messages: \(error)")
+                            }
                         }
                         
-                        do {
-                            let fetched = try await ChatService.shared.fetchMessages(for: sessionId)
-                            await MainActor.run {
-                                self.messages = fetched
-                            }
-                        } catch {
-                            print("Failed to load messages: \(error)")
+                        // Note the $ sign here! This allows VoiceBar to update the ID automatically.
+                        VoiceInputBar(sessionId: $activeSessionId, messages: $messages)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                
+                // 2. Dimmed Overlay when menu is open
+                if showMenu {
+                    Color.black.opacity(0.3)
+                        .ignoresSafeArea()
+                        .onTapGesture {
+                            withAnimation(.spring()) { showMenu = false }
                         }
+                        .zIndex(20)
+                }
+                
+                // 3. Side Menu Drawer (Anchored to Left / Leading Edge)
+                if showMenu {
+                    HStack(spacing: 0) {
+                        SideMenu { selectedId in
+                            // MANUALLY ADD NEW CHAT
+                            if let selectedId = selectedId {
+                                self.activeSessionId = selectedId
+                            } else {
+                                // User clicked "New Chat" (which passed nil)
+                                startNewChat()
+                            }
+                            
+                            withAnimation(.spring()) {
+                                self.showMenu = false
+                            }
+                        }
+                        .frame(width: menuWidth)
+                        
+                        Spacer(minLength: 0)
                     }
-                    
-                    // Note the $ sign here! This allows VoiceBar to update the ID automatically.
-                    VoiceInputBar(sessionId: $activeSessionId, messages: $messages)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .transition(.move(edge: .leading))
+                    .zIndex(25)
+                }
+                
+                // 4. Floating In-App Toast Notification Banner (Centered at Top)
+                if let bannerItem = notificationManager.activeBanner {
+                    InAppNotificationBannerView(
+                        notification: bannerItem,
+                        onDismiss: {
+                            notificationManager.dismissBanner()
+                        },
+                        onTap: {
+                            notificationManager.openNotificationCenter()
+                        }
+                    )
+                    .padding(.top, 56)
+                    .transition(.asymmetric(
+                        insertion: .move(edge: .top).combined(with: .opacity),
+                        removal: .move(edge: .top).combined(with: .opacity)
+                    ))
+                    .zIndex(30)
                 }
             }
-            
-            if showMenu {
-                Color.black.opacity(0.3)
-                    .ignoresSafeArea()
-                    .onTapGesture {
-                        withAnimation(.spring()) { showMenu = false }
-                    }
-                    .zIndex(1)
+            .animation(.spring(), value: showMenu)
+            .animation(.spring(), value: notificationManager.activeBanner?.id)
+            .onAppear {
+                notificationManager.startMonitoring()
             }
-            
-            if showMenu {
-                SideMenu { selectedId in
-                    // MANUALLY ADD NEW CHAT
-                    if let selectedId = selectedId {
-                        self.activeSessionId = selectedId
-                    } else {
-                        // User clicked "New Chat" (which passed nil)
-                        startNewChat()
-                    }
-                    
-                    withAnimation(.spring()) {
-                        self.showMenu = false
-                    }
-                }
-                .frame(width: menuWidth)
-                .transition(.move(edge: .leading))
-                .zIndex(2)
+            .onDisappear {
+                notificationManager.stopMonitoring()
             }
         }
-        .animation(.spring(), value: showMenu)
     }
     
     // MARK: - Manual Session Creation

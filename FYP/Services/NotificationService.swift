@@ -74,3 +74,4 @@ class NotificationService {
         return try JSONDecoder().decode(AppNotification.self, from: data)
     }
 }
+
