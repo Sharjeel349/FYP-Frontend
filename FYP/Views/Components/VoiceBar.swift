@@ -13,25 +13,43 @@ import Combine
 struct VoiceInputBar: View {
     // Moved outside of 'body' so it doesn't get destroyed on UI updates
     @StateObject private var vm = VoiceViewModel()
-    //@ObservedObject var museManager = MuseManager.shared
+    @ObservedObject var museManager = MuseManager.shared
     @Binding var sessionId: Int?
     @Binding var messages: [ChatMessage]
     
     var body: some View {
         VStack(spacing: 5) {
             HStack(spacing: 8) {
-                // Brain Profile Button (Left)
+                // Brain Profile Button (Left) - Connects/Disconnects Muse Headset
                 Button(action: {
+                    if museManager.isConnected {
+                        museManager.disconnectHeadset()
+                    } else if !museManager.isConnecting {
+                        museManager.connectHeadset()
+                    }
                 }) {
-                    Image(systemName: "brain.head.profile")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundColor(.green)
-                        .frame(width: 36, height: 36)
-                        .background(Color.white.opacity(0.9))
-                        .clipShape(Circle())
-                        .shadow(color: .black.opacity(0.08), radius: 2, x: 0, y: 1)
+                    ZStack {
+                        Circle()
+                            .fill(Color.white.opacity(0.95))
+                            .frame(width: 36, height: 36)
+                            .shadow(color: .black.opacity(0.08), radius: 2, x: 0, y: 1)
+
+                        if museManager.isConnecting {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle(tint: .orange))
+                                .scaleEffect(0.7)
+                        } else {
+                            Image(systemName: "brain.head.profile")
+                                .font(.system(size: 20, weight: .semibold))
+                                .foregroundColor(
+                                    museManager.isConnected ? .green : Color.gray.opacity(0.6)
+                                )
+                        }
+                    }
                 }
                 .padding(.leading, 8)
+                .animation(.easeInOut(duration: 0.25), value: museManager.isConnected)
+                .animation(.easeInOut(duration: 0.25), value: museManager.isConnecting)
 
                 if vm.isRecording {
                     // MARK: - Recording Active Mode
@@ -208,6 +226,15 @@ struct VoiceInputBar: View {
                     .font(.caption)
                     .foregroundColor(.red)
                     .padding(.bottom, 5)
+            } else if museManager.isConnecting {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .scaleEffect(0.6)
+                    Text("Connecting to Muse headband...")
+                        .font(.caption2)
+                        .foregroundColor(.orange)
+                }
+                .padding(.bottom, 5)
             }
         }
         .padding(.horizontal)
@@ -220,8 +247,9 @@ struct VoiceInputBar: View {
         .shadow(radius: 2, x: 0, y: -2)
         // 1. Pass the initial ID when the view loads
         .onAppear {
-                    vm.sessionId = sessionId
-                }
+            vm.sessionId = sessionId
+            museManager.activeSessionId = sessionId
+        }
         .onChange(of: vm.newVoiceResponse) {
                     // Read directly from the ViewModel!
                     guard let response = vm.newVoiceResponse else { return }
@@ -254,17 +282,19 @@ struct VoiceInputBar: View {
                 }
         
         .onChange(of: sessionId) {
-                    if vm.sessionId != sessionId {
-                        vm.sessionId = sessionId
-                    }
-                }
-                
-                // 4. Update the main screen if ViewModel creates a session (0 arguments)
-                .onChange(of: vm.sessionId) {
-                    if sessionId != vm.sessionId {
-                        sessionId = vm.sessionId
-                    }
-                }
+            if vm.sessionId != sessionId {
+                vm.sessionId = sessionId
+            }
+            museManager.activeSessionId = sessionId
+        }
+        
+        // 4. Update the main screen if ViewModel creates a session (0 arguments)
+        .onChange(of: vm.sessionId) {
+            if sessionId != vm.sessionId {
+                sessionId = vm.sessionId
+            }
+            museManager.activeSessionId = vm.sessionId
+        }
     }
 }
 

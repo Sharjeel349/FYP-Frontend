@@ -53,7 +53,15 @@ class NetworkManager {
 
     
     func request(url: String, method: String, body: [String: Any]? = nil) async throws -> Data {
-        guard let fullurl = URL(string: baseURL + url) else {
+        let cleanBase = baseURL.hasSuffix("/") ? String(baseURL.dropLast()) : baseURL
+        let rawEndpoint = url.hasPrefix("/") ? url : "/" + url
+        let cleanEndpoint: String
+        if cleanBase.hasSuffix("/api") && rawEndpoint.hasPrefix("/api/") {
+            cleanEndpoint = String(rawEndpoint.dropFirst(4))
+        } else {
+            cleanEndpoint = rawEndpoint
+        }
+        guard let fullurl = URL(string: cleanBase + cleanEndpoint) else {
             throw URLError(.badURL)
         }
         

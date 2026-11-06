@@ -117,6 +117,9 @@ class VoiceViewModel: NSObject, ObservableObject {
             isRecording = true
             lastError = nil
             startTimer()
+            if MuseManager.shared.isConnected {
+                MuseManager.shared.startStreamingData()
+            }
         } catch {
             lastError = "Microphone recording could not start."
         }
