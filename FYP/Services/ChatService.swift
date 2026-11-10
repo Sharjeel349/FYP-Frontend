@@ -49,12 +49,25 @@ class ChatService {
                 text: text,
                 time: timeString,
                 isCurrentUser: isUser,
-                textColor: emotion == "Neutral" ? "black" : (emotion == "CALM" ? "green" : "red"),
+                textColor: Self.emotionToColorName(emotion),
                 voiceFile: msg.voice_file
             )
             uiMessages.append(chatBubble)
         }
         return uiMessages
+    }
+
+    static func emotionToColorName(_ emotion: String) -> String {
+        let norm = emotion.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch norm {
+        case "calm": return "green"
+        case "focused": return "cyan"
+        case "mild stress": return "yellow"
+        case "moderate stress": return "orange"
+        case "severe stress", "stressed": return "red"
+        case "neutral": return "blue"
+        default: return "black"
+        }
     }
     
     func createNewSession(studentId: String) async throws -> Int {

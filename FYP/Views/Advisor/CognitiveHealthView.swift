@@ -27,10 +27,13 @@ struct CognitiveHealthView: View {
     )
     
     // Mind State Colors
-    private let focusedColor = Color(red: 0.06, green: 0.73, blue: 0.51)  // #10B981
-    private let neutralColor = Color(red: 0.39, green: 0.45, blue: 0.55)  // #64748B
-    private let confusedColor = Color(red: 0.96, green: 0.62, blue: 0.04) // #F59E0B
-    private let stressedColor = Color(red: 0.94, green: 0.27, blue: 0.27) // #EF4444
+    private let calmColor = Color(red: 0.06, green: 0.73, blue: 0.51)           // #10B981 (Emerald Green)
+    private let focusedColor = Color(red: 0.04, green: 0.71, blue: 0.85)        // #06B6D4 (Cyan / Bright Teal)
+    private let neutralColor = Color(red: 0.39, green: 0.45, blue: 0.55)        // #64748B (Slate Neutral)
+    private let mildStressColor = Color(red: 0.96, green: 0.75, blue: 0.10)     // #F59E0B (Amber Yellow)
+    private let moderateStressColor = Color(red: 0.98, green: 0.55, blue: 0.15) // #FB923C (Orange)
+    private let severeStressColor = Color(red: 0.94, green: 0.27, blue: 0.27)   // #EF4444 (Crimson Red)
+    private let stressedColor = Color(red: 0.94, green: 0.27, blue: 0.27)
     
     var body: some View {
         ZStack {
@@ -165,12 +168,15 @@ struct CognitiveHealthView: View {
     // MARK: - 2. Mental State Distribution (Donut Chart)
     private var mentalStateDistributionCard: some View {
         let percentages = analytics?.mindStatePercentages ?? [:]
+        let calmVal = percentages["Calm"] ?? 0.0
         let focusedVal = percentages["Focused"] ?? 0.0
         let neutralVal = percentages["Neutral"] ?? 0.0
-        let confusedVal = percentages["Confused"] ?? 0.0
-        let stressedVal = percentages["Stressed"] ?? 0.0
+        let mildStressVal = percentages["Mild Stress"] ?? 0.0
+        let modStressVal = percentages["Moderate Stress"] ?? 0.0
+        let severeStressVal = percentages["Severe Stress"] ?? (percentages["Stressed"] ?? 0.0)
+        
         let dominant = analytics?.dominantState ?? "Neutral"
-        let dominantVal = percentages[dominant] ?? max(focusedVal, max(neutralVal, max(confusedVal, stressedVal)))
+        let dominantVal = percentages[dominant] ?? max(calmVal, max(focusedVal, max(neutralVal, max(mildStressVal, max(modStressVal, severeStressVal)))))
         
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -201,43 +207,70 @@ struct CognitiveHealthView: View {
                     .frame(width: 175, height: 175)
                 
                 // Segments
-                let fFrac = focusedVal / 100.0
-                let nFrac = neutralVal / 100.0
-                let cFrac = confusedVal / 100.0
-                let sFrac = stressedVal / 100.0
+                let clmFrac = calmVal / 100.0
+                let focFrac = focusedVal / 100.0
+                let neuFrac = neutralVal / 100.0
+                let mldFrac = mildStressVal / 100.0
+                let modFrac = modStressVal / 100.0
+                let sevFrac = severeStressVal / 100.0
                 
-                // Focused (Green)
-                if fFrac > 0 {
+                let p0 = 0.0
+                let p1 = p0 + clmFrac
+                let p2 = p1 + focFrac
+                let p3 = p2 + neuFrac
+                let p4 = p3 + mldFrac
+                let p5 = p4 + modFrac
+                
+                // 1. Calm (Emerald Green)
+                if clmFrac > 0 {
                     Circle()
-                        .trim(from: 0.0, to: animateChart ? CGFloat(fFrac) : 0.0)
+                        .trim(from: CGFloat(p0), to: animateChart ? CGFloat(p1) : CGFloat(p0))
+                        .stroke(calmColor, style: StrokeStyle(lineWidth: 22, lineCap: .round))
+                        .frame(width: 175, height: 175)
+                        .rotationEffect(.degrees(-90))
+                }
+                
+                // 2. Focused (Cyan)
+                if focFrac > 0 {
+                    Circle()
+                        .trim(from: CGFloat(p1), to: animateChart ? CGFloat(p2) : CGFloat(p1))
                         .stroke(focusedColor, style: StrokeStyle(lineWidth: 22, lineCap: .round))
                         .frame(width: 175, height: 175)
                         .rotationEffect(.degrees(-90))
                 }
                 
-                // Neutral (Slate)
-                if nFrac > 0 {
+                // 3. Neutral (Slate)
+                if neuFrac > 0 {
                     Circle()
-                        .trim(from: CGFloat(fFrac), to: animateChart ? CGFloat(fFrac + nFrac) : CGFloat(fFrac))
+                        .trim(from: CGFloat(p2), to: animateChart ? CGFloat(p3) : CGFloat(p2))
                         .stroke(neutralColor, style: StrokeStyle(lineWidth: 22, lineCap: .round))
                         .frame(width: 175, height: 175)
                         .rotationEffect(.degrees(-90))
                 }
                 
-                // Confused (Amber)
-                if cFrac > 0 {
+                // 4. Mild Stress (Amber Yellow)
+                if mldFrac > 0 {
                     Circle()
-                        .trim(from: CGFloat(fFrac + nFrac), to: animateChart ? CGFloat(fFrac + nFrac + cFrac) : CGFloat(fFrac + nFrac))
-                        .stroke(confusedColor, style: StrokeStyle(lineWidth: 22, lineCap: .round))
+                        .trim(from: CGFloat(p3), to: animateChart ? CGFloat(p4) : CGFloat(p3))
+                        .stroke(mildStressColor, style: StrokeStyle(lineWidth: 22, lineCap: .round))
                         .frame(width: 175, height: 175)
                         .rotationEffect(.degrees(-90))
                 }
                 
-                // Stressed (Red)
-                if sFrac > 0 {
+                // 5. Moderate Stress (Orange)
+                if modFrac > 0 {
                     Circle()
-                        .trim(from: CGFloat(fFrac + nFrac + cFrac), to: animateChart ? CGFloat(min(1.0, fFrac + nFrac + cFrac + sFrac)) : CGFloat(fFrac + nFrac + cFrac))
-                        .stroke(stressedColor, style: StrokeStyle(lineWidth: 22, lineCap: .round))
+                        .trim(from: CGFloat(p4), to: animateChart ? CGFloat(p5) : CGFloat(p4))
+                        .stroke(moderateStressColor, style: StrokeStyle(lineWidth: 22, lineCap: .round))
+                        .frame(width: 175, height: 175)
+                        .rotationEffect(.degrees(-90))
+                }
+                
+                // 6. Severe Stress (Red)
+                if sevFrac > 0 {
+                    Circle()
+                        .trim(from: CGFloat(p5), to: animateChart ? CGFloat(min(1.0, p5 + sevFrac)) : CGFloat(p5))
+                        .stroke(severeStressColor, style: StrokeStyle(lineWidth: 22, lineCap: .round))
                         .frame(width: 175, height: 175)
                         .rotationEffect(.degrees(-90))
                 }
@@ -261,12 +294,14 @@ struct CognitiveHealthView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
             
-            // 2x2 Interactive Legend Grid with Real DB Percentages
+            // 3x2 Interactive Legend Grid with Real DB Percentages
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                legendTile(title: "Calm", percent: calmVal, color: calmColor)
                 legendTile(title: "Focused", percent: focusedVal, color: focusedColor)
                 legendTile(title: "Neutral", percent: neutralVal, color: neutralColor)
-                legendTile(title: "Confused", percent: confusedVal, color: confusedColor)
-                legendTile(title: "Stressed", percent: stressedVal, color: stressedColor)
+                legendTile(title: "Mild Stress", percent: mildStressVal, color: mildStressColor)
+                legendTile(title: "Mod Stress", percent: modStressVal, color: moderateStressColor)
+                legendTile(title: "Severe Stress", percent: severeStressVal, color: severeStressColor)
             }
             .padding(.top, 4)
         }
@@ -277,11 +312,13 @@ struct CognitiveHealthView: View {
     }
     
     private func dominantDotColor(dominant: String) -> Color {
-        switch dominant.lowercased() {
+        let norm = dominant.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        switch norm {
+        case "calm": return calmColor
         case "focused": return focusedColor
-        case "neutral": return neutralColor
-        case "confused": return confusedColor
-        case "stressed": return stressedColor
+        case "mild stress": return mildStressColor
+        case "moderate stress": return moderateStressColor
+        case "severe stress", "stressed": return severeStressColor
         default: return neutralColor
         }
     }
@@ -515,46 +552,56 @@ struct CognitiveHealthView: View {
     }
     
     private func avatarBgColor(state: String) -> Color {
-        switch state.lowercased() {
-        case "focused": return Color(red: 0.06, green: 0.73, blue: 0.51).opacity(0.15)
-        case "confused": return Color(red: 0.96, green: 0.62, blue: 0.04).opacity(0.18)
-        case "stressed": return Color(red: 0.94, green: 0.27, blue: 0.27).opacity(0.15)
-        default: return Color(red: 0.39, green: 0.45, blue: 0.55).opacity(0.15)
+        switch state.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) {
+        case "calm": return calmColor.opacity(0.15)
+        case "focused": return focusedColor.opacity(0.18)
+        case "mild stress": return mildStressColor.opacity(0.20)
+        case "moderate stress": return moderateStressColor.opacity(0.18)
+        case "severe stress", "stressed": return severeStressColor.opacity(0.18)
+        default: return neutralColor.opacity(0.15)
         }
     }
     
     private func avatarTextColor(state: String) -> Color {
-        switch state.lowercased() {
-        case "focused": return Color(red: 0.02, green: 0.5, blue: 0.35)
-        case "confused": return Color(red: 0.7, green: 0.4, blue: 0.0)
-        case "stressed": return Color(red: 0.8, green: 0.15, blue: 0.15)
-        default: return Color(red: 0.25, green: 0.3, blue: 0.38)
+        switch state.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) {
+        case "calm": return Color(red: 0.02, green: 0.50, blue: 0.35)
+        case "focused": return Color(red: 0.02, green: 0.52, blue: 0.65)
+        case "mild stress": return Color(red: 0.70, green: 0.45, blue: 0.00)
+        case "moderate stress": return Color(red: 0.85, green: 0.38, blue: 0.05)
+        case "severe stress", "stressed": return Color(red: 0.80, green: 0.15, blue: 0.15)
+        default: return Color(red: 0.25, green: 0.30, blue: 0.38)
         }
     }
     
     private func badgeBgColor(state: String) -> Color {
-        switch state.lowercased() {
-        case "focused": return Color(red: 0.92, green: 0.99, blue: 0.96)
-        case "confused": return Color(red: 1.0, green: 0.97, blue: 0.88)
-        case "stressed": return Color(red: 1.0, green: 0.93, blue: 0.93)
+        switch state.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) {
+        case "calm": return Color(red: 0.92, green: 0.99, blue: 0.96)
+        case "focused": return Color(red: 0.90, green: 0.98, blue: 1.00)
+        case "mild stress": return Color(red: 1.00, green: 0.98, blue: 0.88)
+        case "moderate stress": return Color(red: 1.00, green: 0.95, blue: 0.89)
+        case "severe stress", "stressed": return Color(red: 1.00, green: 0.93, blue: 0.93)
         default: return Color(red: 0.94, green: 0.96, blue: 0.98)
         }
     }
     
     private func badgeTextColor(state: String) -> Color {
-        switch state.lowercased() {
-        case "focused": return Color(red: 0.02, green: 0.59, blue: 0.41)
-        case "confused": return Color(red: 0.85, green: 0.47, blue: 0.02)
-        case "stressed": return Color(red: 0.86, green: 0.15, blue: 0.15)
+        switch state.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) {
+        case "calm": return Color(red: 0.02, green: 0.59, blue: 0.41)
+        case "focused": return Color(red: 0.02, green: 0.55, blue: 0.70)
+        case "mild stress": return Color(red: 0.80, green: 0.50, blue: 0.00)
+        case "moderate stress": return Color(red: 0.88, green: 0.38, blue: 0.05)
+        case "severe stress", "stressed": return Color(red: 0.86, green: 0.15, blue: 0.15)
         default: return Color(red: 0.39, green: 0.45, blue: 0.55)
         }
     }
     
     private func badgeDotColor(state: String) -> Color {
-        switch state.lowercased() {
+        switch state.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) {
+        case "calm": return calmColor
         case "focused": return focusedColor
-        case "confused": return confusedColor
-        case "stressed": return stressedColor
+        case "mild stress": return mildStressColor
+        case "moderate stress": return moderateStressColor
+        case "severe stress", "stressed": return severeStressColor
         default: return neutralColor
         }
     }

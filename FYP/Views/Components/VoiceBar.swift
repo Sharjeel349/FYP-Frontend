@@ -259,8 +259,7 @@ struct VoiceInputBar: View {
                     formatter.dateFormat = "hh:mm a"
                     let timeStr = formatter.string(from: Date())
             
-                    let emotion = response.emotion.uppercased()
-                    let bubbleColor = (emotion == "CALM") ? "green" : (emotion == "STRESSED" ? "red" : "black")
+                    let bubbleColor = ChatService.emotionToColorName(response.emotion)
                     
                     // Create the User Bubble
                     let userMessage = ChatMessage(
