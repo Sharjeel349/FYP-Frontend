@@ -16,7 +16,7 @@
 //            if message.isCurrentUser { Spacer() }
 //            
 //            VStack(alignment: .leading, spacing: 8) {
-//                Text(message.text)
+//                Text(LocalizedStringKey(message.text))
 //                    .font(.system(size: 16))
 //                    .foregroundColor(message.isCurrentUser ? message.actualColor : .black)
 //                    .fixedSize(horizontal: false, vertical: true)
@@ -82,7 +82,7 @@ struct MessageBubble: View {
             if message.isCurrentUser { Spacer() }
             
             VStack(alignment: .leading, spacing: 8) {
-                Text(message.text)
+                Text(LocalizedStringKey(message.text))
                     .font(.system(size: 16))
                     // FIX: Use the computed actualColor property here
                     .foregroundColor(message.isCurrentUser ? message.actualColor : .black)
