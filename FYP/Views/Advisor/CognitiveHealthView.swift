@@ -33,7 +33,6 @@ struct CognitiveHealthView: View {
     private let mildStressColor = Color(red: 0.96, green: 0.75, blue: 0.10)     // #F59E0B (Amber Yellow)
     private let moderateStressColor = Color(red: 0.98, green: 0.55, blue: 0.15) // #FB923C (Orange)
     private let severeStressColor = Color(red: 0.94, green: 0.27, blue: 0.27)   // #EF4444 (Crimson Red)
-    private let stressedColor = Color(red: 0.94, green: 0.27, blue: 0.27)
     
     var body: some View {
         ZStack {

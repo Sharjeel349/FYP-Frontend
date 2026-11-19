@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import Combine
 struct NewSessionResponse: Codable {
     let session_id: Int
     let title: String?

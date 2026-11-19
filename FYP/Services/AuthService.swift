@@ -1,5 +1,4 @@
 import Foundation
-import Combine
 
 class AuthService {
     static let shared = AuthService()
@@ -13,6 +12,7 @@ class AuthService {
         let data = try await network.request(url: "/auth/login", method: "POST", body: body)
         let authResponse = try JSONDecoder().decode(AuthResponse.self, from: data)
         
+        UserDefaults.standard.set(authResponse.userId, forKey: "user_id")
         UserDefaults.standard.set(authResponse.role, forKey: "user_role")
         UserDefaults.standard.set(authResponse.name, forKey: "user_name")
         

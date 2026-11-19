@@ -21,8 +21,6 @@ class TeacherDashboardViewModel: ObservableObject {
     @Published var isLoading: Bool = false
     @Published var errorMessage: String?
     
-    var teacherCourses: [CourseOfferingItem] { courses }
-    
     var teacherId: Int {
         let id = UserDefaults.standard.integer(forKey: "teacher_id")
         return id == 0 ? 15 : id

@@ -6,13 +6,9 @@
 //
 
 import SwiftUI
-import Combine
 
 struct LoginView: View {
     @StateObject private var viewModel = LoginViewModel()
-    @State var mail:String = "";
-    @State var Pass:String = "";
-    @State var selectedRole:String = "Student";
     @State private var showServerConfig: Bool = false
     
     var body: some View {
@@ -41,8 +37,11 @@ struct LoginView: View {
             }
             // Navigate to Home when login is successful
             .navigationDestination(isPresented: $viewModel.navigateToHome) {
-                if viewModel.loggedInRole == "Teacher" {
+                if viewModel.loggedInRole.lowercased() == "teacher" {
                     AdvisorDashboardView()
+                        .navigationBarBackButtonHidden()
+                } else if viewModel.loggedInRole.lowercased() == "psychiatrist" {
+                    PsychiatristDashboardView()
                         .navigationBarBackButtonHidden()
                 } else {
                     ChatSessionsScreen()
@@ -102,16 +101,17 @@ struct LoginView: View {
     
     var formCard: some View {
             VStack(alignment: .leading, spacing: 0) {
-                HStack (spacing: 16) {
-                    DrawerBtn(placeholder: "Student", selectedRole: $viewModel.selectedRole)
-                    DrawerBtn(placeholder: "Teacher", selectedRole: $viewModel.selectedRole)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Welcome Back")
+                        .font(.title2)
+                        .fontWeight(.bold)
+                    Text("Sign in with your BIIT account")
+                        .font(.caption)
+                        .foregroundColor(.gray)
                 }
-                .padding(.all, 14)
-                .background(.white)
-                .cornerRadius(12)
                 
-                Text("Email Address").padding(.top, 30)
-                CustomTextField(text: $viewModel.email, placeholder: "abc@gmail.com", icon: "envelope.fill")
+                Text("Email Address").padding(.top, 24)
+                CustomTextField(text: $viewModel.email, placeholder: "email@BIIT.EDU", icon: "envelope.fill")
                     .padding(.top, 8)
                     // Handy modifiers for emails:
                     .keyboardType(.emailAddress)
@@ -129,31 +129,22 @@ struct LoginView: View {
                         .padding(.top, 10)
                 }
                 
-                // Assuming CustomButton accepts an action. If it doesn't, wrap it in a standard Button.
-                Button(action: {
-                    Task {
-                        await viewModel.performLogin()
-                    }
-                }) {
-                    if viewModel.isLoading {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Color.blue) // Adjust to your theme
-                            .foregroundColor(.white)
-                            .cornerRadius(10)
-                            .padding(.top, 40)
-                    } else {
-                        // Place your CustomButton UI here if it doesn't take an action parameter natively
-                        CustomButton(placeholder: "Sign In", action: {
-                            Task {
-                                await viewModel.performLogin()
-                            }
-                        })
+                if viewModel.isLoading {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.blue)
+                        .foregroundColor(.white)
+                        .cornerRadius(10)
                         .padding(.top, 40)
-                    }
+                } else {
+                    CustomButton(placeholder: "Sign In", action: {
+                        Task {
+                            await viewModel.performLogin()
+                        }
+                    })
+                    .padding(.top, 40)
                 }
-                .disabled(viewModel.isLoading)
             }
             .padding()
             .padding(.vertical, 30)

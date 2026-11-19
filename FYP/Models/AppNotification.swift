@@ -96,8 +96,3 @@ struct UnreadNotificationCountResponse: Codable {
     }
 }
 
-struct NotificationActionResponse: Codable {
-    let success: Bool
-    let message: String
-}
-

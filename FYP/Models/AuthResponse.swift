@@ -1,5 +1,4 @@
 import Foundation
-import Combine
 
 struct AuthResponse: Codable {
     let userId: Int

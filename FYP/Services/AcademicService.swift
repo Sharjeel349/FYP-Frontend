@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import Combine
 
 class AcademicService {
     static let shared = AcademicService()

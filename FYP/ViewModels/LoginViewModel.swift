@@ -6,7 +6,6 @@ import Combine
 class LoginViewModel: ObservableObject {
     @Published var email = ""
     @Published var password = ""
-    @Published var selectedRole = "Student"
     
     @Published var isLoading = false
     @Published var errorMessage: String?

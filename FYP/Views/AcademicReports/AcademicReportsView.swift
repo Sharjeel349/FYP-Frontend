@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import Combine
 
 struct AcademicReportsView: View {
     @StateObject private var viewModel = AcademicReportsViewModel()

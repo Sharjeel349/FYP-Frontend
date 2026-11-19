@@ -10,7 +10,6 @@ import SwiftUI
 struct ServerConfigSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var serverIPText: String = ""
-    @State private var showSavedAlert: Bool = false
     
     var onSave: (() -> Void)? = nil
 

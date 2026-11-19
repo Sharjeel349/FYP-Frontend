@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import Combine
 
 struct OfferedCourse: Codable, Identifiable {
     var id: String { courseId } // Using courseId as the unique ID

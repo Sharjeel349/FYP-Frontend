@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import Combine
 
 struct StudentProfile: Codable {
     let name: String
