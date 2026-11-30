@@ -35,7 +35,7 @@ struct ChatMessage: Identifiable, Codable {
         case "blue", "neutral":
             return Color(red: 0.23, green: 0.51, blue: 0.96) // Blue / Neutral
         default:
-            return .primary
+            return Color(red: 0.23, green: 0.51, blue: 0.96) // Blue / Neutral fallback
         }
     }
 }

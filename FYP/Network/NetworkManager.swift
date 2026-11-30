@@ -50,6 +50,14 @@ class NetworkManager {
         }
     }
 
+    /// Dedicated session with 5-minute (300 seconds) timeout for AI/GPU model responses
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 300 // 5 minutes
+        config.timeoutIntervalForResource = 300 // 5 minutes
+        return URLSession(configuration: config)
+    }()
+
     
     func request(url: String, method: String, body: [String: Any]? = nil) async throws -> Data {
         let cleanBase = baseURL.hasSuffix("/") ? String(baseURL.dropLast()) : baseURL
@@ -66,15 +74,16 @@ class NetworkManager {
         
         var request = URLRequest(url: fullurl)
         request.httpMethod = method
+        request.timeoutInterval = 300 // 5 minutes
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         
         // Adding body data here for POST method call
         if let body = body {
-                    request.httpBody = try JSONSerialization.data(withJSONObject: body)
-                }
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
         
         //calling the API here
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await NetworkManager.session.data(for: request)
         if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
             let errorData = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             let detail = errorData?["detail"] as? String ?? "Server error occurred"
@@ -98,7 +107,7 @@ class NetworkManager {
 
         var request = URLRequest(url: fullurl)
         request.httpMethod = "POST"
-        request.timeoutInterval = 180
+        request.timeoutInterval = 300 // 5 minutes
 
         let boundary = "Boundary-\(UUID().uuidString)"
         request.setValue(
@@ -137,7 +146,7 @@ class NetworkManager {
             mimeType: mimeType,
             parameters: parameters
         )
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await NetworkManager.session.data(for: request)
 
         if let httpResponse = response as? HTTPURLResponse,
            !(200...299).contains(httpResponse.statusCode) {
@@ -166,7 +175,7 @@ class NetworkManager {
             mimeType: mimeType,
             parameters: parameters
         )
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        let (bytes, response) = try await NetworkManager.session.bytes(for: request)
         if let httpResponse = response as? HTTPURLResponse,
            !(200...299).contains(httpResponse.statusCode) {
             throw NSError(
