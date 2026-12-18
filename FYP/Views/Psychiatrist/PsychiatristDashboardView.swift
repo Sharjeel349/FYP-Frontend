@@ -73,8 +73,7 @@ struct PsychiatristDashboardView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(action: {
-                        UserDefaults.standard.removeObject(forKey: "user_role")
-                        UserDefaults.standard.removeObject(forKey: "user_name")
+                        viewModel.logout()
                         dismiss()
                     }) {
                         HStack(spacing: 4) {

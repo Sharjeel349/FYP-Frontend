@@ -30,22 +30,10 @@ struct ProfileView: View {
                         
                         // 1. Top Section: User Info
                         VStack(spacing: 8) {
-                            // Placeholder Image
-                            Circle()
-                                .fill(Color.white)
-                                .frame(width: 90, height: 90)
-                                .shadow(color: .black.opacity(0.05), radius: 5, x: 0, y: 2)
-                                .overlay(
-                                    Image(systemName: "photo.fill")
-                                        .foregroundColor(Color.gray.opacity(0.5))
-                                        .font(.system(size: 30))
-                                )
-                                .padding(.top, 20)
-                                .padding(.bottom, 10)
-                            
                             Text(profile.name)
                                 .font(.title3)
                                 .fontWeight(.bold)
+                                .padding(.top, 20)
                             
                             Text("Registration No: \(profile.registrationNo)")
                                 .font(.subheadline)
@@ -133,42 +121,20 @@ struct ProfileView: View {
                         Button(action: {
                             showVoiceSettings = true
                         }) {
-                            HStack(spacing: 16) {
-                                Circle()
-                                    .fill(Color.white)
-                                    .frame(width: 45, height: 45)
-                                    .shadow(color: .black.opacity(0.05), radius: 3, x: 0, y: 2)
-                                    .overlay(
-                                        Image(systemName: "waveform")
-                                            .foregroundColor(Color(red: 0.14, green: 0.36, blue: 0.58))
-                                            .font(.system(size: 20))
-                                    )
-                                
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Advisor Voice Settings")
-                                        .font(.subheadline)
-                                        .fontWeight(.bold)
-                                        .foregroundColor(.black)
-                                    
-                                    Text("Tap to test & select preferred voice")
-                                        .font(.caption)
-                                        .foregroundColor(.gray)
-                                }
-                                
-                                Spacer()
-                                
-                                Image(systemName: "chevron.right")
-                                    .foregroundColor(.gray)
-                                    .font(.caption)
-                            }
-                            .padding()
-                            .background(Color.white)
-                            .cornerRadius(12)
-                            .shadow(color: .black.opacity(0.05), radius: 5, x: 0, y: 2)
-                            .padding(.horizontal)
+                            profileCard(
+                                icon: "waveform",
+                                title: "Advisor Voice Settings",
+                                subtitle: "Tap to test & select preferred voice"
+                            )
                         }
-                        
 
+                        NavigationLink(destination: TeacherStrictnessView()) {
+                            profileCard(
+                                icon: "person.2.fill",
+                                title: "Teacher Strictness",
+                                subtitle: "Compare teachers by subject"
+                            )
+                        }
 
                         Spacer()
                     }
@@ -187,6 +153,42 @@ struct ProfileView: View {
                 .presentationDetents([.fraction(0.88), .large])
                 .presentationDragIndicator(.visible)
         }
+    }
+
+    private func profileCard(icon: String, title: String, subtitle: String) -> some View {
+        HStack(spacing: 16) {
+            Circle()
+                .fill(Color.white)
+                .frame(width: 45, height: 45)
+                .shadow(color: .black.opacity(0.05), radius: 3, x: 0, y: 2)
+                .overlay(
+                    Image(systemName: icon)
+                        .foregroundColor(Color(red: 0.14, green: 0.36, blue: 0.58))
+                        .font(.system(size: 20))
+                )
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.subheadline)
+                    .fontWeight(.bold)
+                    .foregroundColor(.black)
+
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundColor(.gray)
+            }
+
+            Spacer()
+
+            Image(systemName: "chevron.right")
+                .foregroundColor(.gray)
+                .font(.caption)
+        }
+        .padding()
+        .background(Color.white)
+        .cornerRadius(12)
+        .shadow(color: .black.opacity(0.05), radius: 5, x: 0, y: 2)
+        .padding(.horizontal)
     }
 }
 

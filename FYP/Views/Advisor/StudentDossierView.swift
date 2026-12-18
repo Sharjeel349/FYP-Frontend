@@ -11,17 +11,12 @@ import SwiftUI
 struct StudentDossierView: View {
     let studentId: String
     
-    @State private var dossier: StudentAcademicDossier?
-    @State private var advisoryNotes: [AdvisoryNoteItem] = []
-    @State private var isLoading = true
-    @State private var loadErrorMessage: String?
+    @StateObject private var viewModel = StudentDossierViewModel()
     @State private var selectedTab: DossierTab = .summary
     @State private var showLogNoteSheet = false
     @State private var showSendMeetingSheet = false
-    @State private var newNoteText = ""
-    @State private var newActionPlan = ""
-    @State private var isSavingNote = false
     @State private var noteSuccessAlert = false
+    @State private var showSaveError = false
     
     enum DossierTab: String, CaseIterable {
         case summary = "AI Executive Summary"
@@ -46,14 +41,14 @@ struct StudentDossierView: View {
         ZStack {
             pageBackground.ignoresSafeArea()
             
-            if isLoading {
+            if viewModel.isLoading {
                 VStack(spacing: 12) {
                     ProgressView()
                     Text("Loading Student 360° Dossier from Database...")
                         .font(.system(size: 14))
                         .foregroundColor(.gray)
                 }
-            } else if let error = loadErrorMessage {
+            } else if let error = viewModel.loadErrorMessage {
                 VStack(spacing: 14) {
                     Image(systemName: "exclamationmark.triangle")
                         .font(.system(size: 40))
@@ -65,7 +60,7 @@ struct StudentDossierView: View {
                         .foregroundColor(.gray)
                         .multilineTextAlignment(.center)
                     Button(action: {
-                        Task { await loadDossier() }
+                        Task { await viewModel.loadDossier(studentId: studentId) }
                     }) {
                         Text("Retry")
                             .font(.system(size: 14, weight: .bold))
@@ -77,7 +72,7 @@ struct StudentDossierView: View {
                     }
                 }
                 .padding(30)
-            } else if let d = dossier {
+            } else if let d = viewModel.dossier {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 16) {
                         
@@ -85,7 +80,7 @@ struct StudentDossierView: View {
                         profileHeaderSection(d: d)
                         
                         // 2. Academic Standing Card (Signature Academic Gradient)
-                        academicStandingCard(d: d)
+                        academicStandingCard
                         
                         // 3. Horizontal Scrollable Segmented Tab Bar
                         segmentedTabBar
@@ -93,14 +88,14 @@ struct StudentDossierView: View {
                         // 4. Tab Specific Content
                         switch selectedTab {
                         case .summary:
-                            aiExecutiveSummarySection(d: d)
+                            aiExecutiveSummarySection
                             courseEnrollmentAuditSection(d: d)
                         case .prerequisites:
                             prerequisitesAuditSection(d: d)
                         case .transcript:
                             academicProgressSection(d: d)
                         case .notes:
-                            advisoryNotesSection(d: d)
+                            advisoryNotesSection
                         }
                         
                         // 5. Bottom Action Buttons
@@ -118,7 +113,7 @@ struct StudentDossierView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button(action: {
-                    Task { await loadDossier() }
+                    Task { await viewModel.loadDossier(studentId: studentId) }
                 }) {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 15))
@@ -127,17 +122,15 @@ struct StudentDossierView: View {
             }
         }
         .task {
-            await loadDossier()
+            await viewModel.loadDossier(studentId: studentId)
         }
         .sheet(isPresented: $showLogNoteSheet) {
             logNoteModal
         }
         .sheet(isPresented: $showSendMeetingSheet) {
-            let tid = UserDefaults.standard.integer(forKey: "teacher_id")
             SendMeetingSheet(
                 studentId: studentId,
-                studentName: dossier?.name ?? "Student",
-                teacherId: tid == 0 ? 15 : tid
+                studentName: viewModel.dossier?.name ?? "Student"
             )
         }
         .alert("Counseling Note Saved", isPresented: $noteSuccessAlert) {
@@ -149,7 +142,7 @@ struct StudentDossierView: View {
     
     // MARK: - 1. Profile Header
     private func profileHeaderSection(d: StudentAcademicDossier) -> some View {
-        let isWarning = (d.cgpa ?? 3.0) < 2.50
+        let isWarning = viewModel.showProfileWarning
         
         return VStack(spacing: 8) {
             ZStack(alignment: .bottomTrailing) {
@@ -212,11 +205,11 @@ struct StudentDossierView: View {
     }
     
     // MARK: - 2. Academic Standing Card (Gradient)
-    private func academicStandingCard(d: StudentAcademicDossier) -> some View {
-        let cgpaVal = d.cgpa ?? 0.0
-        let isWarning = cgpaVal < 2.50
-        let completedCr = d.completedCredits ?? 0
-        let progress = min(1.0, cgpaVal / 4.0)
+    private var academicStandingCard: some View {
+        let cgpaVal = viewModel.cgpa
+        let isWarning = viewModel.hasWarning
+        let completedCr = viewModel.completedCredits
+        let progress = viewModel.cgpaProgress
         
         return ZStack {
             primaryGradient
@@ -375,11 +368,10 @@ struct StudentDossierView: View {
     }
     
     // MARK: - 4A. AI Executive Summary Card (DB Dynamic)
-    private func aiExecutiveSummarySection(d: StudentAcademicDossier) -> some View {
-        let summaryText = (d.aiAdvisorSummary?.isEmpty ?? true) ? "Student degree audit completed with no flags recorded." : d.aiAdvisorSummary!
-        let failedList = d.failedCourses ?? []
-        let hasFails = !failedList.isEmpty
-        
+    private var aiExecutiveSummarySection: some View {
+        let summaryText = viewModel.summaryText
+        let hasFails = !viewModel.failedCourses.isEmpty
+
         return VStack(alignment: .leading, spacing: 12) {
             ZStack(alignment: .top) {
                 RoundedRectangle(cornerRadius: 16)
@@ -451,7 +443,7 @@ struct StudentDossierView: View {
                                         .cornerRadius(4)
                                 }
                                 
-                                Text(hasFails ? "Schedule repeat registration for failed courses (\(failedList.map { $0.title }.joined(separator: ", "))) to unblock advanced milestones." : "Student is maintaining satisfactory academic progress across all enrolled departments.")
+                                Text(viewModel.progressAdvice)
                                     .font(.system(size: 12))
                                     .foregroundColor(Color(red: 0.31, green: 0.38, blue: 0.45))
                             }
@@ -470,7 +462,7 @@ struct StudentDossierView: View {
     // MARK: - 4B. Course Enrollment & Audit Section (100% DB Data)
     private func courseEnrollmentAuditSection(d: StudentAcademicDossier) -> some View {
         let currentCourses = d.currentEnrolledCourses ?? []
-        let failedCourses = d.failedCourses ?? []
+        let failedCourses = viewModel.failedCourses
         
         return VStack(spacing: 12) {
             HStack {
@@ -728,8 +720,8 @@ struct StudentDossierView: View {
             
             VStack(spacing: 8) {
                 milestoneRow(title: "Active Semester", value: "Semester \(d.semester)", subtitle: "Assigned Section \(d.sectionCode)")
-                milestoneRow(title: "Cumulative GPA", value: String(format: "%.2f / 4.00", d.cgpa ?? 0.0), subtitle: (d.cgpa ?? 0.0) >= 2.00 ? "Satisfies graduation requirement" : "Below 2.00 graduation cutoff")
-                milestoneRow(title: "Credits Completed", value: "\(d.completedCredits ?? 0) / 130 Cr", subtitle: "\(max(0, 130 - (d.completedCredits ?? 0))) Credits Remaining")
+                milestoneRow(title: "Cumulative GPA", value: String(format: "%.2f / 4.00", viewModel.cgpa), subtitle: viewModel.meetsGraduationGPA ? "Satisfies graduation requirement" : "Below 2.00 graduation cutoff")
+                milestoneRow(title: "Credits Completed", value: "\(viewModel.completedCredits) / 130 Cr", subtitle: "\(viewModel.remainingCredits) Credits Remaining")
             }
         }
         .padding(14)
@@ -759,10 +751,10 @@ struct StudentDossierView: View {
     }
     
     // MARK: - 4E. Advisory Notes Tab Content (100% Real DB Notes)
-    private func advisoryNotesSection(d: StudentAcademicDossier) -> some View {
+    private var advisoryNotesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Advisory Timeline (\(advisoryNotes.count) Notes)")
+                Text("Advisory Timeline (\(viewModel.advisoryNotes.count) Notes)")
                     .font(.system(size: 16, weight: .bold))
                 Spacer()
                 Button(action: { showLogNoteSheet = true }) {
@@ -772,7 +764,7 @@ struct StudentDossierView: View {
                 }
             }
             
-            if advisoryNotes.isEmpty {
+            if viewModel.advisoryNotes.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "note.text")
                         .font(.system(size: 28))
@@ -791,9 +783,9 @@ struct StudentDossierView: View {
                 .cornerRadius(10)
             } else {
                 VStack(spacing: 10) {
-                    ForEach(advisoryNotes) { note in
+                    ForEach(viewModel.advisoryNotes) { note in
                         advisoryNoteCard(
-                            date: formatCreatedAt(note.createdAt),
+                            date: viewModel.formatCreatedAt(note.createdAt),
                             author: note.teacherName ?? "Faculty Advisor",
                             category: "Academic Advising",
                             text: note.noteText ?? "",
@@ -895,13 +887,18 @@ struct StudentDossierView: View {
         NavigationView {
             Form {
                 Section(header: Text("Counseling Note Details")) {
-                    TextEditor(text: $newNoteText)
+                    TextEditor(text: $viewModel.newNoteText)
                         .frame(minHeight: 100)
                 }
                 
                 Section(header: Text("Action Plan & Follow-up")) {
-                    TextField("e.g. Retake CS-211 OOP in Summer", text: $newActionPlan)
+                    TextField("e.g. Retake CS-211 OOP in Summer", text: $viewModel.newActionPlan)
                 }
+            }
+            .alert("Could not save note", isPresented: $showSaveError) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(viewModel.saveErrorMessage ?? "")
             }
             .navigationTitle("Log Advisory Note")
             .navigationBarTitleDisplayMode(.inline)
@@ -911,71 +908,17 @@ struct StudentDossierView: View {
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Save") {
-                        saveNote()
+                        Task {
+                            if await viewModel.saveNote(studentId: studentId) {
+                                showLogNoteSheet = false
+                                noteSuccessAlert = true
+                            } else {
+                                showSaveError = true
+                            }
+                        }
                     }
-                    .disabled(newNoteText.trimmingCharacters(in: .whitespaces).isEmpty || isSavingNote)
+                    .disabled(!viewModel.canSaveNote)
                 }
-            }
-        }
-    }
-    
-    private func saveNote() {
-        isSavingNote = true
-        let teacherId = 15 // Current logged in teacher ID
-        let payload: [String: Any] = [
-            "teacher_id": teacherId,
-            "student_id": studentId,
-            "note_text": newNoteText,
-            "action_plan": newActionPlan
-        ]
-        
-        guard let url = URL(string: "\(NetworkManager.baseURL)/teacher/advisory-notes") else {
-            isSavingNote = false
-            showLogNoteSheet = false
-            return
-        }
-        
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
-        
-        Task {
-            _ = try? await URLSession.shared.data(for: req)
-            if let updatedNotes = try? await TeacherService.shared.fetchAdvisoryNotes(studentId: studentId) {
-                await MainActor.run {
-                    self.advisoryNotes = updatedNotes
-                }
-            }
-            await MainActor.run {
-                isSavingNote = false
-                showLogNoteSheet = false
-                newNoteText = ""
-                newActionPlan = ""
-                noteSuccessAlert = true
-            }
-        }
-    }
-    
-    private func loadDossier() async {
-        await MainActor.run {
-            self.isLoading = true
-            self.loadErrorMessage = nil
-        }
-        
-        do {
-            let fetchedDossier = try await TeacherService.shared.fetchStudentDossier(studentId: studentId)
-            let fetchedNotes = (try? await TeacherService.shared.fetchAdvisoryNotes(studentId: studentId)) ?? []
-            
-            await MainActor.run {
-                self.dossier = fetchedDossier
-                self.advisoryNotes = fetchedNotes
-                self.isLoading = false
-            }
-        } catch {
-            await MainActor.run {
-                self.loadErrorMessage = error.localizedDescription
-                self.isLoading = false
             }
         }
     }
@@ -986,18 +929,5 @@ struct StudentDossierView: View {
             return "\(parts[0].prefix(1))\(parts[1].prefix(1))"
         }
         return String(name.prefix(2)).uppercased()
-    }
-    
-    private func formatCreatedAt(_ raw: String?) -> String {
-        guard let raw = raw else { return "Recently" }
-        if raw.contains("T") {
-            let p = raw.components(separatedBy: "T")
-            return p.first ?? raw
-        }
-        if raw.contains(" ") {
-            let p = raw.components(separatedBy: " ")
-            return p.first ?? raw
-        }
-        return raw
     }
 }

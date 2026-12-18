@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct AdvisorDashboardView: View {
+    let onLogout: () -> Void
     @StateObject private var viewModel = TeacherDashboardViewModel()
     @State private var showBroadcastSheet: Bool = false
     
@@ -31,7 +32,7 @@ struct AdvisorDashboardView: View {
                 } else if let error = viewModel.errorMessage {
                     Text(error).foregroundColor(.red)
                 } else {
-                    ScrollView {
+                    ScrollView (.vertical, showsIndicators: false){
                         VStack(spacing: 20) {
                             // 1. Top Hero Card
                             heroCard
@@ -45,15 +46,28 @@ struct AdvisorDashboardView: View {
                             // 4. Advisees List Header & Cards
                             adviseesSection
                         }
+                        .frame(maxWidth: .infinity)
                         .padding(.horizontal)
                         .padding(.top, 10)
                         .padding(.bottom, 40)
                     }
+                    .frame(maxWidth: .infinity)
                 }
             }
             .navigationTitle("Advisor Portal")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: onLogout) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "rectangle.portrait.and.arrow.right")
+                            Text("Logout")
+                        }
+                        .font(.caption)
+                        .foregroundColor(.red)
+                    }
+                }
+
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: 14) {
                         Button(action: {
@@ -75,7 +89,7 @@ struct AdvisorDashboardView: View {
                 }
             }
             .sheet(isPresented: $showBroadcastSheet) {
-                BroadcastNotificationSheet(teacherId: viewModel.teacherId)
+                BroadcastNotificationSheet()
             }
         }
     }
@@ -136,26 +150,36 @@ struct AdvisorDashboardView: View {
     private var sectionSelector: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
-                ForEach(["All"] + (viewModel.teacherProfile?.advisedSections ?? []), id: \.self) { sec in
+                ForEach(
+                    viewModel.sections,
+                    id: \.self
+                ) { sec in
                     let isSelected = viewModel.selectedSection == sec
-                    Button(action: {
+
+                    Button {
                         viewModel.selectedSection = sec
-                    }) {
+                    } label: {
                         Text(sec)
                             .font(.subheadline)
                             .fontWeight(isSelected ? .bold : .medium)
                             .padding(.vertical, 8)
                             .padding(.horizontal, 16)
                             .background(
-                                isSelected ? cardGradient : LinearGradient(colors: [.white], startPoint: .top, endPoint: .bottom)
+                                isSelected
+                                ? cardGradient
+                                : LinearGradient(
+                                    colors: [.white],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
                             )
                             .foregroundColor(isSelected ? .white : .black)
                             .cornerRadius(8)
-                            .shadow(color: .black.opacity(0.04), radius: 2, x: 0, y: 1)
                     }
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
     
     // MARK: - Quick Action Grid
@@ -203,7 +227,7 @@ struct AdvisorDashboardView: View {
                 }
             }
             
-            NavigationLink(destination: CourseAnalyticsView(courses: viewModel.courses)) {
+            NavigationLink(destination: CourseAnalyticsView(courses: viewModel.courses, subjectStress: viewModel.subjectStress)) {
                 HStack(spacing: 14) {
                     Image(systemName: "chart.bar.xaxis")
                         .foregroundColor(Color(red: 0.14, green: 0.36, blue: 0.58))

@@ -10,19 +10,10 @@ import SwiftUI
 struct SendMeetingSheet: View {
     let studentId: String
     let studentName: String
-    let teacherId: Int
     @Environment(\.dismiss) private var dismiss
     
-    @State private var title: String = "Advising Session & Progress Review"
-    @State private var notificationType: String = "meeting"
-    @State private var meetingTime: String = "Tomorrow at 10:30 AM"
-    @State private var location: String = "Faculty Office (Room 204)"
-    @State private var message: String = "Please meet with me to review your degree audit and course prerequisites."
-    
-    @State private var isSending: Bool = false
-    @State private var errorMessage: String? = nil
-    @State private var successAlert: Bool = false
-    
+    @StateObject private var viewModel = NotificationFormViewModel(kind: .advisor)
+
     let primaryGradient = LinearGradient(
         colors: [Color(red: 0.14, green: 0.36, blue: 0.58), Color(red: 0.04, green: 0.11, blue: 0.18)],
         startPoint: .leading,
@@ -49,7 +40,7 @@ struct SendMeetingSheet: View {
                 }
                 
                 Section(header: Text("Notification Type")) {
-                    Picker("Type", selection: $notificationType) {
+                    Picker("Type", selection: $viewModel.notificationType) {
                         Text("Meeting Invitation").tag("meeting")
                         Text("Advising Note").tag("note")
                         Text("Direct Notice").tag("general")
@@ -58,29 +49,29 @@ struct SendMeetingSheet: View {
                 }
                 
                 Section(header: Text("Details")) {
-                    TextField("Title", text: $title)
+                    TextField("Title", text: $viewModel.title)
                     
-                    if notificationType == "meeting" {
+                    if viewModel.notificationType == "meeting" {
                         HStack {
                             Image(systemName: "clock")
                                 .foregroundColor(.blue)
-                            TextField("Meeting Time (e.g. Tomorrow 10:30 AM)", text: $meetingTime)
+                            TextField("Meeting Time (e.g. Tomorrow 10:30 AM)", text: $viewModel.meetingTime)
                         }
                         
                         HStack {
                             Image(systemName: "mappin.and.ellipse")
                                 .foregroundColor(.red)
-                            TextField("Location / Office / Link", text: $location)
+                            TextField("Location / Office / Link", text: $viewModel.location)
                         }
                     }
                 }
                 
                 Section(header: Text("Message / Agenda")) {
-                    TextEditor(text: $message)
+                    TextEditor(text: $viewModel.message)
                         .frame(minHeight: 90)
                 }
                 
-                if let error = errorMessage {
+                if let error = viewModel.errorMessage {
                     Section {
                         Text(error)
                             .font(.footnote)
@@ -89,8 +80,8 @@ struct SendMeetingSheet: View {
                 }
                 
                 Section {
-                    Button(action: sendNotification) {
-                        if isSending {
+                    Button(action: { viewModel.send(to: studentId) }) {
+                        if viewModel.isSending {
                             HStack {
                                 Spacer()
                                 ProgressView()
@@ -111,7 +102,7 @@ struct SendMeetingSheet: View {
                             .foregroundColor(.white)
                         }
                     }
-                    .disabled(isSending || title.trimmingCharacters(in: .whitespaces).isEmpty || message.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(!viewModel.canSend)
                     .listRowBackground(primaryGradient)
                 }
             }
@@ -122,40 +113,11 @@ struct SendMeetingSheet: View {
                     Button("Cancel") { dismiss() }
                 }
             }
-            .alert("Notification Sent", isPresented: $successAlert) {
+            .alert("Notification Sent", isPresented: $viewModel.successAlert) {
                 Button("OK") { dismiss() }
             } message: {
                 Text("The in-app notification has been dispatched to \(studentName).")
             }
         }
     }
-    
-    private func sendNotification() {
-        isSending = true
-        errorMessage = nil
-        
-        Task {
-            do {
-                _ = try await NotificationService.shared.sendNotification(
-                    studentId: studentId,
-                    teacherId: teacherId,
-                    title: title.trimmingCharacters(in: .whitespaces),
-                    message: message.trimmingCharacters(in: .whitespaces),
-                    notificationType: notificationType,
-                    meetingTime: notificationType == "meeting" ? meetingTime.trimmingCharacters(in: .whitespaces) : nil,
-                    location: notificationType == "meeting" ? location.trimmingCharacters(in: .whitespaces) : nil
-                )
-                await MainActor.run {
-                    isSending = false
-                    successAlert = true
-                }
-            } catch {
-                await MainActor.run {
-                    isSending = false
-                    errorMessage = "Failed to send notification: \(error.localizedDescription)"
-                }
-            }
-        }
-    }
 }
-

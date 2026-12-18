@@ -38,13 +38,13 @@ struct LoginView: View {
             // Navigate to Home when login is successful
             .navigationDestination(isPresented: $viewModel.navigateToHome) {
                 if viewModel.loggedInRole.lowercased() == "teacher" {
-                    AdvisorDashboardView()
+                    AdvisorDashboardView(onLogout: viewModel.logout)
                         .navigationBarBackButtonHidden()
                 } else if viewModel.loggedInRole.lowercased() == "psychiatrist" {
                     PsychiatristDashboardView()
                         .navigationBarBackButtonHidden()
                 } else {
-                    ChatSessionsScreen()
+                    ChatSessionsScreen(onLogout: viewModel.logout)
                         .navigationBarBackButtonHidden()
                 }
             }

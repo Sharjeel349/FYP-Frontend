@@ -14,15 +14,9 @@ import Charts
 struct PsychiatristStudentDetailView: View {
     let student: StressedStudentItem
     
+    @StateObject private var viewModel = PsychiatristStudentDetailViewModel()
     @State private var selectedTab: DetailTab = .eegGraph
-    @State private var eegSessions: [StudentEEGSession] = []
-    @State private var selectedSessionId: Int? = nil
-    @State private var stressedMessages: [StressedMessageItem] = []
     @State private var chartMode: ChartMode = .stressRatio
-    @State private var clampArtifacts: Bool = true
-    
-    @State private var isLoading: Bool = true
-    @State private var errorMessage: String? = nil
     @State private var showMeetingSheet: Bool = false
     
     enum DetailTab: String, CaseIterable {
@@ -45,13 +39,6 @@ struct PsychiatristStudentDetailView: View {
         endPoint: .bottomTrailing
     )
     
-    private var selectedSession: StudentEEGSession? {
-        if let id = selectedSessionId, let match = eegSessions.first(where: { $0.sessionId == id }) {
-            return match
-        }
-        return eegSessions.first
-    }
-    
     var body: some View {
         ZStack {
             pageBackground.ignoresSafeArea()
@@ -68,7 +55,7 @@ struct PsychiatristStudentDetailView: View {
                     }
                     .pickerStyle(.segmented)
                     
-                    if isLoading {
+                    if viewModel.isLoading {
                         VStack(spacing: 12) {
                             ProgressView()
                             Text("Loading student EEG sessions & flagged messages...")
@@ -77,7 +64,7 @@ struct PsychiatristStudentDetailView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 50)
-                    } else if let err = errorMessage {
+                    } else if let err = viewModel.errorMessage {
                         VStack(spacing: 10) {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .font(.largeTitle)
@@ -86,7 +73,7 @@ struct PsychiatristStudentDetailView: View {
                                 .font(.footnote)
                                 .foregroundColor(.gray)
                                 .multilineTextAlignment(.center)
-                            Button("Retry") { loadStudentClinicalData() }
+                            Button("Retry") { Task { await viewModel.loadStudentClinicalData(studentId: student.studentId) } }
                                 .buttonStyle(.borderedProminent)
                         }
                         .padding(24)
@@ -108,7 +95,7 @@ struct PsychiatristStudentDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(action: { loadStudentClinicalData() }) {
+                Button(action: { Task { await viewModel.loadStudentClinicalData(studentId: student.studentId) } }) {
                     Image(systemName: "arrow.clockwise")
                         .foregroundColor(Color(red: 0.07, green: 0.42, blue: 0.45))
                 }
@@ -120,8 +107,8 @@ struct PsychiatristStudentDetailView: View {
                 studentName: student.name
             )
         }
-        .onAppear {
-            loadStudentClinicalData()
+        .task {
+            await viewModel.loadStudentClinicalData(studentId: student.studentId)
         }
     }
     
@@ -220,7 +207,7 @@ struct PsychiatristStudentDetailView: View {
     // MARK: - Tab 1: EEG Session Graph
     private var eegGraphSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if eegSessions.isEmpty {
+            if viewModel.eegSessions.isEmpty {
                 emptyStateCard(
                     icon: "waveform.path.ecg",
                     title: "No EEG Sessions Recorded",
@@ -236,11 +223,11 @@ struct PsychiatristStudentDetailView: View {
                     
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
-                            ForEach(eegSessions) { sess in
-                                let isSelected = (selectedSession?.sessionId == sess.sessionId)
+                            ForEach(viewModel.eegSessions) { sess in
+                                let isSelected = (viewModel.selectedSession?.sessionId == sess.sessionId)
                                 let domColor = StressColorHelper.color(for: sess.dominantState)
                                 
-                                Button(action: { selectedSessionId = sess.sessionId }) {
+                                Button(action: { viewModel.selectedSessionId = sess.sessionId }) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         HStack(spacing: 6) {
                                             Text("Session #\(sess.sessionId)")
@@ -269,7 +256,7 @@ struct PsychiatristStudentDetailView: View {
                     }
                 }
                 
-                if let session = selectedSession {
+                if let session = viewModel.selectedSession {
                     // Chart Mode Toggle + Artifact Cap Toggle
                     VStack(alignment: .leading, spacing: 12) {
                         Picker("Graph Mode", selection: $chartMode) {
@@ -299,9 +286,7 @@ struct PsychiatristStudentDetailView: View {
     }
     
     private func stressRatioChartCard(session: StudentEEGSession) -> some View {
-        let capLimit = 5.0
-        let rawMax = session.dataPoints.map { $0.ratio }.max() ?? 3.5
-        let yUpper = clampArtifacts ? max(3.6, min(rawMax * 1.1, capLimit)) : max(3.6, rawMax * 1.1)
+        let yUpper = viewModel.chartUpperBound
         
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -314,9 +299,9 @@ struct PsychiatristStudentDetailView: View {
                         .foregroundColor(.gray)
                 }
                 Spacer()
-                if rawMax > capLimit {
-                    Button(action: { clampArtifacts.toggle() }) {
-                        Text(clampArtifacts ? "Cap 5.0" : "Full Scale")
+                if viewModel.maximumRatio > viewModel.capLimit {
+                    Button(action: { viewModel.clampArtifacts.toggle() }) {
+                        Text(viewModel.clampArtifacts ? "Cap 5.0" : "Full Scale")
                             .font(.caption2)
                             .fontWeight(.semibold)
                             .padding(.horizontal, 8)
@@ -364,7 +349,7 @@ struct PsychiatristStudentDetailView: View {
                         }
                     
                     ForEach(Array(session.dataPoints.enumerated()), id: \.element.id) { index, pt in
-                        let plottedY = clampArtifacts ? min(pt.ratio, capLimit) : pt.ratio
+                        let plottedY = viewModel.plottedRatio(pt.ratio)
                         
                         AreaMark(
                             x: .value("Sample", index),
@@ -429,7 +414,7 @@ struct PsychiatristStudentDetailView: View {
                 .font(.caption)
                 .foregroundColor(.gray)
             
-            if session.dataPoints.allSatisfy({ $0.alphaPower == 0 && $0.betaPower == 0 && $0.thetaPower == 0 }) {
+            if !viewModel.hasBrainwaveData {
                 Text("Raw Alpha/Beta/Theta band powers were not stored for this legacy session.")
                     .font(.caption)
                     .foregroundColor(.gray)
@@ -551,19 +536,19 @@ struct PsychiatristStudentDetailView: View {
                     .font(.subheadline)
                     .fontWeight(.bold)
                 Spacer()
-                Text("\(stressedMessages.count) flagged")
+                Text("\(viewModel.stressedMessages.count) flagged")
                     .font(.caption)
                     .foregroundColor(.gray)
             }
             
-            if stressedMessages.isEmpty {
+            if viewModel.stressedMessages.isEmpty {
                 emptyStateCard(
                     icon: "bubble.left.and.exclamationmark.bubble.right",
                     title: "No Flagged Stressed Messages",
                     subtitle: "This student's stress was detected from EEG telemetry rather than chat messages."
                 )
             } else {
-                ForEach(stressedMessages) { msg in
+                ForEach(viewModel.stressedMessages) { msg in
                     let badgeColor = StressColorHelper.color(for: msg.emotion)
                     
                     VStack(alignment: .leading, spacing: 10) {
@@ -644,32 +629,5 @@ struct PsychiatristStudentDetailView: View {
         .padding(32)
         .background(Color.white)
         .cornerRadius(16)
-    }
-    
-    private func loadStudentClinicalData() {
-        isLoading = true
-        errorMessage = nil
-        
-        Task {
-            do {
-                async let sessionsTask = PsychiatristService.shared.fetchStudentEEGSessions(studentId: student.studentId)
-                async let messagesTask = PsychiatristService.shared.fetchStudentStressedMessages(studentId: student.studentId)
-                
-                let (sessions, messages) = try await (sessionsTask, messagesTask)
-                await MainActor.run {
-                    self.eegSessions = sessions
-                    if self.selectedSessionId == nil {
-                        self.selectedSessionId = sessions.first?.sessionId
-                    }
-                    self.stressedMessages = messages
-                    self.isLoading = false
-                }
-            } catch {
-                await MainActor.run {
-                    self.isLoading = false
-                    self.errorMessage = "Could not load clinical telemetry: \(error.localizedDescription)"
-                }
-            }
-        }
     }
 }

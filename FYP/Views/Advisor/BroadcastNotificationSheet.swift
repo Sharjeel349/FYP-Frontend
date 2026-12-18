@@ -8,15 +8,10 @@
 import SwiftUI
 
 struct BroadcastNotificationSheet: View {
-    let teacherId: Int
     @Environment(\.dismiss) private var dismiss
     
-    @State private var title: String = ""
-    @State private var message: String = ""
-    @State private var isSending: Bool = false
-    @State private var errorMessage: String? = nil
-    @State private var successAlert: Bool = false
-    
+    @StateObject private var viewModel = NotificationFormViewModel(kind: .broadcast)
+
     let broadcastGradient = LinearGradient(
         colors: [Color(red: 0.55, green: 0.25, blue: 0.82), Color(red: 0.35, green: 0.12, blue: 0.65)],
         startPoint: .leading,
@@ -32,10 +27,10 @@ struct BroadcastNotificationSheet: View {
                             .font(.title2)
                             .foregroundColor(Color(red: 0.55, green: 0.25, blue: 0.82))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("All Students")
+                            Text("My Advised Class")
                                 .font(.headline)
                                 .fontWeight(.bold)
-                            Text("This announcement will appear in every student's in-app notification center.")
+                            Text("This announcement will appear only for students in your advised class sections.")
                                 .font(.caption)
                                 .foregroundColor(.gray)
                         }
@@ -44,15 +39,15 @@ struct BroadcastNotificationSheet: View {
                 }
                 
                 Section(header: Text("Announcement Details")) {
-                    TextField("Title (e.g. Midterm Registration Deadline)", text: $title)
+                    TextField("Title (e.g. Midterm Registration Deadline)", text: $viewModel.title)
                 }
                 
                 Section(header: Text("Announcement Message")) {
-                    TextEditor(text: $message)
+                    TextEditor(text: $viewModel.message)
                         .frame(minHeight: 120)
                 }
                 
-                if let error = errorMessage {
+                if let error = viewModel.errorMessage {
                     Section {
                         Text(error)
                             .font(.footnote)
@@ -61,8 +56,8 @@ struct BroadcastNotificationSheet: View {
                 }
                 
                 Section {
-                    Button(action: sendBroadcast) {
-                        if isSending {
+                    Button(action: { viewModel.send() }) {
+                        if viewModel.isSending {
                             HStack {
                                 Spacer()
                                 ProgressView()
@@ -76,14 +71,14 @@ struct BroadcastNotificationSheet: View {
                             HStack {
                                 Spacer()
                                 Image(systemName: "paperplane.fill")
-                                Text("Broadcast to All Students")
+                                Text("Broadcast to My Class")
                                     .fontWeight(.bold)
                                 Spacer()
                             }
                             .foregroundColor(.white)
                         }
                     }
-                    .disabled(isSending || title.trimmingCharacters(in: .whitespaces).isEmpty || message.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(!viewModel.canSend)
                     .listRowBackground(broadcastGradient)
                 }
             }
@@ -94,38 +89,11 @@ struct BroadcastNotificationSheet: View {
                     Button("Cancel") { dismiss() }
                 }
             }
-            .alert("Broadcast Sent", isPresented: $successAlert) {
+            .alert("Broadcast Sent", isPresented: $viewModel.successAlert) {
                 Button("OK") { dismiss() }
             } message: {
-                Text("Your announcement has been sent to all students successfully.")
-            }
-        }
-    }
-    
-    private func sendBroadcast() {
-        isSending = true
-        errorMessage = nil
-        
-        Task {
-            do {
-                _ = try await NotificationService.shared.sendNotification(
-                    studentId: nil, // null indicates broadcast to all students
-                    teacherId: teacherId,
-                    title: title.trimmingCharacters(in: .whitespaces),
-                    message: message.trimmingCharacters(in: .whitespaces),
-                    notificationType: "broadcast"
-                )
-                await MainActor.run {
-                    isSending = false
-                    successAlert = true
-                }
-            } catch {
-                await MainActor.run {
-                    isSending = false
-                    errorMessage = "Failed to broadcast notification: \(error.localizedDescription)"
-                }
+                Text("Your announcement has been sent to your advised class students successfully.")
             }
         }
     }
 }
-

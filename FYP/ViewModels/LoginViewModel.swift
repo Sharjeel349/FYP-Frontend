@@ -12,6 +12,15 @@ class LoginViewModel: ObservableObject {
     @Published var navigateToHome = false
     @Published var loggedInRole: String = "Student"
     
+    func logout() {
+        NotificationManager.shared.reset()
+        AuthService.shared.logout()
+        email = ""
+        password = ""
+        errorMessage = nil
+        navigateToHome = false
+    }
+
     func performLogin() async {
         guard !email.isEmpty, !password.isEmpty else {
             errorMessage = "Please enter both email and password."

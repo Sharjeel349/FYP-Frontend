@@ -22,8 +22,8 @@ class NotificationManager: ObservableObject {
     private var bannerDismissTask: Task<Void, Never>? = nil
     private var isFirstCheck: Bool = true
     
-    var currentStudentId: String {
-        UserDefaults.standard.string(forKey: "student_id") ?? "2023-ARID-0274"
+    var currentStudentId: String? {
+        UserDefaults.standard.string(forKey: "student_id")
     }
     
     private init() {}
@@ -50,12 +50,18 @@ class NotificationManager: ObservableObject {
         }
     }
     
-    /// Called when user logs in to clear previous session state and immediately check for notifications
-    func resetAndStartMonitoring() {
+    func reset() {
         stopMonitoring()
+        bannerDismissTask?.cancel()
+        bannerDismissTask = nil
         knownNotificationIds.removeAll()
         activeBanner = nil
-        isFirstCheck = true
+        unreadCount = 0
+        showNotificationsSheet = false
+    }
+
+    func resetAndStartMonitoring() {
+        reset()
         startMonitoring()
     }
     
@@ -66,12 +72,13 @@ class NotificationManager: ObservableObject {
     
     /// Polls backend for notifications and triggers banner if new/unread available.
     func checkNotifications(isInitial: Bool) async {
-        let sid = currentStudentId
+        guard let sid = currentStudentId, !sid.isEmpty else { return }
         do {
             let list = try await NotificationService.shared.fetchNotifications(studentId: sid, unreadOnly: true)
             print("[NotificationManager] Fetched \(list.count) unread notifications for student \(sid)")
             
             await MainActor.run {
+                guard !Task.isCancelled, self.currentStudentId == sid else { return }
                 self.unreadCount = list.count
                 let currentIds = Set(list.map { $0.id })
                 

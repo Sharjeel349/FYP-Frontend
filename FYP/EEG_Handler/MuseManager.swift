@@ -50,6 +50,16 @@ class MuseManager: ObservableObject, XvMuseDelegate {
         }
     }
     
+    func endSession() {
+        if isConnected || isConnecting {
+            disconnectHeadset()
+        }
+        activeSessionId = nil
+        bufferQueue.async {
+            self.rawBuffer.removeAll()
+        }
+    }
+
     func startStreamingData() {
         print("Starting Muse EEG stream...")
         muse.startMuse()

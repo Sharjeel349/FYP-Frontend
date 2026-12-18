@@ -18,10 +18,14 @@ class PsychiatristDashboardViewModel: ObservableObject {
     @Published var errorMessage: String?
     
     var psychiatristName: String {
-        let stored = UserDefaults.standard.string(forKey: "user_name") ?? ""
-        return stored.isEmpty ? "University Psychiatrist" : stored
+        AuthService.shared.psychiatristName
     }
-    
+
+    func logout() {
+        UserDefaults.standard.removeObject(forKey: "user_role")
+        UserDefaults.standard.removeObject(forKey: "user_name")
+    }
+
     var filteredStudents: [StressedStudentItem] {
         var list = students
         if selectedFilter != "All" {

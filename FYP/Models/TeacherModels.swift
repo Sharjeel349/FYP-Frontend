@@ -123,6 +123,7 @@ struct CourseOfferingItem: Codable, Identifiable {
     let sectionCode: String?
     let enrolledCount: Int?
     let gradeDistribution: [String: Int]?
+    let stressedStudentsCount: Int?
     
     enum CodingKeys: String, CodingKey {
         case offeringId = "offering_id"
@@ -133,6 +134,47 @@ struct CourseOfferingItem: Codable, Identifiable {
         case sectionCode = "section_code"
         case enrolledCount = "enrolled_count"
         case gradeDistribution = "grade_distribution"
+        case stressedStudentsCount = "stressed_students_count"
+    }
+}
+
+struct SubjectStressedStudentItem: Codable, Identifiable {
+    var id: String { studentId }
+    let studentId: String
+    let name: String
+    let cgpa: Double?
+    let semester: String
+    let sectionCode: String
+    let latestEmotion: String
+    let stressMessagesCount: Int
+    let latestStressAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case studentId = "student_id"
+        case name, cgpa, semester
+        case sectionCode = "section_code"
+        case latestEmotion = "latest_emotion"
+        case stressMessagesCount = "stress_messages_count"
+        case latestStressAt = "latest_stress_at"
+    }
+}
+
+struct SubjectStressItem: Codable, Identifiable {
+    var id: String { courseId }
+    let courseId: String
+    let courseTitle: String
+    let stressedStudentsCount: Int
+    let stressMessagesCount: Int
+    let latestStressAt: String?
+    let students: [SubjectStressedStudentItem]
+
+    enum CodingKeys: String, CodingKey {
+        case courseId = "course_id"
+        case courseTitle = "course_title"
+        case stressedStudentsCount = "stressed_students_count"
+        case stressMessagesCount = "stress_messages_count"
+        case latestStressAt = "latest_stress_at"
+        case students
     }
 }
 

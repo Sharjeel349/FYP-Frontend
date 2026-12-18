@@ -7,6 +7,8 @@
 import SwiftUI
 
 struct ChatSessionsScreen: View {
+    let onLogout: () -> Void
+    @StateObject private var voiceViewModel = VoiceViewModel()
     @State private var showMenu = false
     @State private var activeSessionId: Int? = nil
     @State private var messages: [ChatMessage] = []
@@ -79,7 +81,7 @@ struct ChatSessionsScreen: View {
                         }
                         
                         // Note the $ sign here! This allows VoiceBar to update the ID automatically.
-                        VoiceInputBar(sessionId: $activeSessionId, messages: $messages)
+                        VoiceInputBar(vm: voiceViewModel, sessionId: $activeSessionId, messages: $messages)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -97,7 +99,7 @@ struct ChatSessionsScreen: View {
                 // 3. Side Menu Drawer (Anchored to Left / Leading Edge)
                 if showMenu {
                     HStack(spacing: 0) {
-                        SideMenu { selectedId in
+                        SideMenu(onLogout: logout) { selectedId in
                             // MANUALLY ADD NEW CHAT
                             if let selectedId = selectedId {
                                 self.activeSessionId = selectedId
@@ -166,8 +168,10 @@ struct ChatSessionsScreen: View {
         }
     }
     
-    var currentStudentId: String {
-        UserDefaults.standard.string(forKey: "student_id") ?? "2023-ARID-0274"
+    private func logout() {
+        voiceViewModel.endSession()
+        MuseManager.shared.endSession()
+        onLogout()
     }
 
     // ... Keep your existing appbar variable below here ...
@@ -188,7 +192,9 @@ struct ChatSessionsScreen: View {
             Spacer()
             
             HStack(spacing: 12) {
-                NotificationBellView(studentId: currentStudentId)
+                if let studentId = notificationManager.currentStudentId {
+                    NotificationBellView(studentId: studentId)
+                }
                 
                 NavigationLink(destination: ProfileView()) {
                     Image(systemName: "person.circle")

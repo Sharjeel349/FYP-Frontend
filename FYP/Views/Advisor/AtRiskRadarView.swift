@@ -79,11 +79,11 @@ struct AtRiskRadarView: View {
                 Spacer()
                 
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(String(format: "%.2f", student.cgpa ?? 0.0))
+                    Text(String(format: "%.2f", student.cgpa))
                         .font(.title3)
                         .fontWeight(.heavy)
                         .foregroundColor(.red)
-                    Text("Target: \(String(format: "%.2f", student.minRequiredCgpa ?? 2.0))")
+                    Text("Target: \(String(format: "%.2f", student.minRequiredCgpa))")
                         .font(.caption2)
                         .foregroundColor(.gray)
                 }
@@ -93,7 +93,7 @@ struct AtRiskRadarView: View {
             
             // Risk Factors Tags
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(student.riskFactors ?? [], id: \.self) { factor in
+                ForEach(student.riskFactors, id: \.self) { factor in
                     HStack(spacing: 6) {
                         Circle().fill(Color.red).frame(width: 6, height: 6)
                         Text(factor)
@@ -108,7 +108,7 @@ struct AtRiskRadarView: View {
                 Image(systemName: "lightbulb.fill")
                     .foregroundColor(.orange)
                     .font(.caption)
-                Text(student.recommendedAction ?? "Schedule advising meeting.")
+                Text(student.recommendedAction)
                     .font(.caption2)
                     .foregroundColor(.black.opacity(0.8))
             }

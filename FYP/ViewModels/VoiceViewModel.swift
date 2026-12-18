@@ -18,10 +18,21 @@ class VoiceViewModel: NSObject, ObservableObject {
 
     var sessionId: Int?
 
+    private var requestTask: Task<Void, Never>?
     private var audioRecorder: AVAudioRecorder?
     private var timer: Timer?
     private var audioURL: URL?
     private var audioPlayer: AVPlayer?
+
+    func endSession() {
+        requestTask?.cancel()
+        requestTask = nil
+        cancelRecording()
+        audioPlayer?.pause()
+        audioPlayer = nil
+        sessionId = nil
+        isUploading = false
+    }
 
     func toggleRecording() {
         isRecording ? stopRecording() : startRecording()
@@ -45,8 +56,9 @@ class VoiceViewModel: NSObject, ObservableObject {
         liveReply = ""
         lastError = nil
 
-        Task {
+        requestTask = Task {
             do {
+                try Task.checkCancellation()
                 var activeId = sessionId
                 if activeId == nil {
                     guard let studentId = UserDefaults.standard.string(
@@ -63,6 +75,7 @@ class VoiceViewModel: NSObject, ObservableObject {
                     activeId = try await ChatService.shared.createNewSession(
                         studentId: studentId
                     )
+                    try Task.checkCancellation()
                     sessionId = activeId
                 }
 
@@ -80,7 +93,7 @@ class VoiceViewModel: NSObject, ObservableObject {
                     message: content,
                     studentId: studentId
                 )
-
+                try Task.checkCancellation()
                 newVoiceResponse = response
                 isUploading = false
                 statusText = ""
@@ -145,8 +158,9 @@ class VoiceViewModel: NSObject, ObservableObject {
         liveReply = ""
         lastError = nil
 
-        Task {
+        requestTask = Task {
             do {
+                try Task.checkCancellation()
                 var activeId = sessionId
                 if activeId == nil {
                     guard let studentId = UserDefaults.standard.string(
@@ -163,6 +177,7 @@ class VoiceViewModel: NSObject, ObservableObject {
                     activeId = try await ChatService.shared.createNewSession(
                         studentId: studentId
                     )
+                    try Task.checkCancellation()
                     sessionId = activeId
                 }
 
@@ -183,6 +198,7 @@ class VoiceViewModel: NSObject, ObservableObject {
                     self?.handleStreamEvent(event)
                 }
 
+                try Task.checkCancellation()
                 if let botAudioUrl = response.botAudioUrl {
                     playBotAudio(path: botAudioUrl)
                 }

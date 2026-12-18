@@ -9,6 +9,7 @@ import SwiftUI
 
 struct SideMenu: View {
     @StateObject private var viewModel = SideMenuViewModel()
+    let onLogout: () -> Void
     var onSessionSelect: ((Int?) -> Void)
     
     var body: some View {
@@ -72,6 +73,18 @@ struct SideMenu: View {
                 }
                 .padding()
             }
+
+            Button(action: onLogout) {
+                HStack {
+                    Image(systemName: "rectangle.portrait.and.arrow.right")
+                    Text("Logout").bold()
+                }
+                .foregroundColor(.white)
+                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .padding(.bottom, 24)
         }
         .background(Color.gradientStart)
         .edgesIgnoringSafeArea(.vertical)

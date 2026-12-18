@@ -9,10 +9,15 @@
 import SwiftUI
 
 struct CognitiveHealthView: View {
-    let analytics: CognitiveAnalytics?
+    private let viewModel: CognitiveHealthViewModel
+
+    init(analytics: CognitiveAnalytics?) {
+        viewModel = CognitiveHealthViewModel(analytics: analytics)
+    }
     
     @State private var animateChart = false
     @State private var showSentAlert = false
+    @State private var filterStressedOnly = false
     
     // Stitch Theme Colors
     private let pageBackground = Color(red: 0.96, green: 0.98, blue: 1.0)
@@ -91,7 +96,7 @@ struct CognitiveHealthView: View {
     
     // MARK: - 1. Live EEG Stream Banner
     private var liveStreamBanner: some View {
-        let totalCount = analytics?.totalEvaluations ?? 0
+        let totalCount = viewModel.totalCount
         
         return ZStack {
             primaryGradient
@@ -166,17 +171,6 @@ struct CognitiveHealthView: View {
     
     // MARK: - 2. Mental State Distribution (Donut Chart)
     private var mentalStateDistributionCard: some View {
-        let percentages = analytics?.mindStatePercentages ?? [:]
-        let calmVal = percentages["Calm"] ?? 0.0
-        let focusedVal = percentages["Focused"] ?? 0.0
-        let neutralVal = percentages["Neutral"] ?? 0.0
-        let mildStressVal = percentages["Mild Stress"] ?? 0.0
-        let modStressVal = percentages["Moderate Stress"] ?? 0.0
-        let severeStressVal = percentages["Severe Stress"] ?? (percentages["Stressed"] ?? 0.0)
-        
-        let dominant = analytics?.dominantState ?? "Neutral"
-        let dominantVal = percentages[dominant] ?? max(calmVal, max(focusedVal, max(neutralVal, max(mildStressVal, max(modStressVal, severeStressVal)))))
-        
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -206,12 +200,12 @@ struct CognitiveHealthView: View {
                     .frame(width: 175, height: 175)
                 
                 // Segments
-                let clmFrac = calmVal / 100.0
-                let focFrac = focusedVal / 100.0
-                let neuFrac = neutralVal / 100.0
-                let mldFrac = mildStressVal / 100.0
-                let modFrac = modStressVal / 100.0
-                let sevFrac = severeStressVal / 100.0
+                let clmFrac = viewModel.calm / 100.0
+                let focFrac = viewModel.focused / 100.0
+                let neuFrac = viewModel.neutral / 100.0
+                let mldFrac = viewModel.mildStress / 100.0
+                let modFrac = viewModel.moderateStress / 100.0
+                let sevFrac = viewModel.severeStress / 100.0
                 
                 let p0 = 0.0
                 let p1 = p0 + clmFrac
@@ -276,15 +270,15 @@ struct CognitiveHealthView: View {
                 
                 // Core Label
                 VStack(spacing: 2) {
-                    Text(String(format: "%.1f%%", dominantVal))
+                    Text(String(format: "%.1f%%", viewModel.dominantPercent))
                         .font(.system(size: 28, weight: .heavy))
                         .foregroundColor(Color(red: 0.09, green: 0.11, blue: 0.13))
                     
                     HStack(spacing: 4) {
                         Circle()
-                            .fill(dominantDotColor(dominant: dominant))
+                            .fill(dominantDotColor(dominant: viewModel.dominant))
                             .frame(width: 6, height: 6)
-                        Text("Dominant: \(dominant)")
+                        Text("Dominant: \(viewModel.dominant)")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundColor(Color(red: 0.31, green: 0.38, blue: 0.45))
                     }
@@ -295,12 +289,12 @@ struct CognitiveHealthView: View {
             
             // 3x2 Interactive Legend Grid with Real DB Percentages
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                legendTile(title: "Calm", percent: calmVal, color: calmColor)
-                legendTile(title: "Focused", percent: focusedVal, color: focusedColor)
-                legendTile(title: "Neutral", percent: neutralVal, color: neutralColor)
-                legendTile(title: "Mild Stress", percent: mildStressVal, color: mildStressColor)
-                legendTile(title: "Mod Stress", percent: modStressVal, color: moderateStressColor)
-                legendTile(title: "Severe Stress", percent: severeStressVal, color: severeStressColor)
+                legendTile(title: "Calm", percent: viewModel.calm, color: calmColor)
+                legendTile(title: "Focused", percent: viewModel.focused, color: focusedColor)
+                legendTile(title: "Neutral", percent: viewModel.neutral, color: neutralColor)
+                legendTile(title: "Mild Stress", percent: viewModel.mildStress, color: mildStressColor)
+                legendTile(title: "Mod Stress", percent: viewModel.moderateStress, color: moderateStressColor)
+                legendTile(title: "Severe Stress", percent: viewModel.severeStress, color: severeStressColor)
             }
             .padding(.top, 4)
         }
@@ -343,8 +337,7 @@ struct CognitiveHealthView: View {
     
     // MARK: - 3. AI Advisor Observation Card
     private var aiAdvisorObservationCard: some View {
-        let insightsList = analytics?.insights ?? []
-        let observationText = insightsList.isEmpty ? "Cognitive telemetry is actively recording student chat and learning engagement states." : insightsList.joined(separator: " ")
+        let observationText = viewModel.observationText
         
         return HStack(spacing: 0) {
             // 4px Accent Bar
@@ -420,17 +413,17 @@ struct CognitiveHealthView: View {
         }
     }
     
-    // MARK: - 4. Recent Advisee Telemetry List (100% Real DB Records)
+    // MARK: - 4. Recent Advisee Telemetry List (One Latest Record Per Advisee)
     private var recentTelemetrySection: some View {
-        let records = analytics?.recentEegRecords ?? []
-        
+        let records = filterStressedOnly ? viewModel.stressedRecords : viewModel.records
+
         return VStack(spacing: 10) {
             HStack {
-                Text("Recent Advisee Telemetry")
+                Text(filterStressedOnly ? "Stressed Advisees (Latest State)" : "Class Cognitive Status (Latest)")
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(Color(red: 0.09, green: 0.11, blue: 0.13))
                 Spacer()
-                Text("\(records.count) Records")
+                Text("\(records.count) Students")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(Color(red: 0.0, green: 0.27, blue: 0.47))
             }
@@ -519,16 +512,24 @@ struct CognitiveHealthView: View {
     
     // MARK: - 5. Interactive Quick Triage Action Button
     private var triageActionButton: some View {
-        let percentages = analytics?.mindStatePercentages ?? [:]
-        let stressedPct = percentages["Stressed"] ?? 0.0
-        let total = Double(analytics?.totalEvaluations ?? 0)
-        let stressedCount = Int(round(stressedPct * total / 100.0))
+        let allRecords = viewModel.records
+        let stressedStudentCount = viewModel.stressedRecords.count
         
-        return Button(action: {}) {
+        return Button(action: {
+            if stressedStudentCount > 0 {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    filterStressedOnly.toggle()
+                }
+            }
+        }) {
             HStack(spacing: 8) {
-                Image(systemName: stressedCount > 0 ? "bell.badge.fill" : "checkmark.seal.fill")
+                Image(systemName: stressedStudentCount > 0 ? (filterStressedOnly ? "person.3.fill" : "bell.badge.fill") : "checkmark.seal.fill")
                     .font(.system(size: 16))
-                Text(stressedCount > 0 ? "Review Stressed Telemetry Sessions (\(stressedCount))" : "Cognitive Telemetry Baseline Normal")
+                Text(
+                    stressedStudentCount > 0
+                    ? (filterStressedOnly ? "Show All Class Advisees (\(allRecords.count))" : "Show Only Stressed Advisees (\(stressedStudentCount))")
+                    : "No Advisees Currently Stressed"
+                )
                     .font(.system(size: 15, weight: .bold))
             }
             .foregroundColor(.white)

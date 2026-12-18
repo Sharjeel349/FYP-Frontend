@@ -10,8 +10,7 @@
 import SwiftUI
 
 struct VoiceInputBar: View {
-    // Moved outside of 'body' so it doesn't get destroyed on UI updates
-    @StateObject private var vm = VoiceViewModel()
+    @ObservedObject var vm: VoiceViewModel
     @ObservedObject var museManager = MuseManager.shared
     @Binding var sessionId: Int?
     @Binding var messages: [ChatMessage]

@@ -12,20 +12,8 @@ struct PsychiatristMeetingSheet: View {
     let studentName: String
     @Environment(\.dismiss) private var dismiss
     
-    @State private var title: String = "In-Person Counseling & Wellbeing Check-In"
-    @State private var meetingTime: String = "Tomorrow at 11:00 AM"
-    @State private var location: String = "Student Counseling Office (Wellness Center)"
-    @State private var message: String = ""
-    
-    @State private var isSending: Bool = false
-    @State private var errorMessage: String? = nil
-    @State private var successAlert: Bool = false
-    
-    private var psychiatristName: String {
-        let stored = UserDefaults.standard.string(forKey: "user_name") ?? ""
-        return stored.isEmpty ? "University Psychiatrist" : stored
-    }
-    
+    @StateObject private var viewModel = NotificationFormViewModel(kind: .psychiatrist)
+
     private let clinicalGradient = LinearGradient(
         colors: [
             Color(red: 0.07, green: 0.42, blue: 0.45),
@@ -55,27 +43,27 @@ struct PsychiatristMeetingSheet: View {
                 }
                 
                 Section(header: Text("In-Person Appointment Details")) {
-                    TextField("Title", text: $title)
+                    TextField("Title", text: $viewModel.title)
                     
                     HStack {
                         Image(systemName: "clock.fill")
                             .foregroundColor(Color(red: 0.07, green: 0.42, blue: 0.45))
-                        TextField("Meeting Time (e.g. Tomorrow at 11:00 AM)", text: $meetingTime)
+                        TextField("Meeting Time (e.g. Tomorrow at 11:00 AM)", text: $viewModel.meetingTime)
                     }
                     
                     HStack {
                         Image(systemName: "mappin.and.ellipse")
                             .foregroundColor(.red)
-                        TextField("Office / Room Location", text: $location)
+                        TextField("Office / Room Location", text: $viewModel.location)
                     }
                 }
                 
                 Section(header: Text("Supportive Message")) {
-                    TextEditor(text: $message)
+                    TextEditor(text: $viewModel.message)
                         .frame(minHeight: 100)
                 }
                 
-                if let error = errorMessage {
+                if let error = viewModel.errorMessage {
                     Section {
                         Text(error)
                             .font(.footnote)
@@ -84,8 +72,8 @@ struct PsychiatristMeetingSheet: View {
                 }
                 
                 Section {
-                    Button(action: sendMeetingInvite) {
-                        if isSending {
+                    Button(action: { viewModel.send(to: studentId) }) {
+                        if viewModel.isSending {
                             HStack {
                                 Spacer()
                                 ProgressView()
@@ -106,11 +94,7 @@ struct PsychiatristMeetingSheet: View {
                             .foregroundColor(.white)
                         }
                     }
-                    .disabled(
-                        isSending ||
-                        title.trimmingCharacters(in: .whitespaces).isEmpty ||
-                        message.trimmingCharacters(in: .whitespaces).isEmpty
-                    )
+                    .disabled(!viewModel.canSend)
                     .listRowBackground(clinicalGradient)
                 }
             }
@@ -122,43 +106,12 @@ struct PsychiatristMeetingSheet: View {
                 }
             }
             .onAppear {
-                if message.isEmpty {
-                    message = "Hi \(studentName), I noticed elevated stress indicators in your recent sessions and would like to meet with you in person for a confidential check-in and support."
-                }
+                viewModel.prepareInvitation(studentName: studentName)
             }
-            .alert("Invitation Sent", isPresented: $successAlert) {
+            .alert("Invitation Sent", isPresented: $viewModel.successAlert) {
                 Button("OK") { dismiss() }
             } message: {
                 Text("An in-person meeting notification has been sent to \(studentName).")
-            }
-        }
-    }
-    
-    private func sendMeetingInvite() {
-        isSending = true
-        errorMessage = nil
-        
-        Task {
-            do {
-                _ = try await NotificationService.shared.sendNotification(
-                    studentId: studentId,
-                    teacherId: nil,
-                    teacherName: psychiatristName,
-                    title: title.trimmingCharacters(in: .whitespaces),
-                    message: message.trimmingCharacters(in: .whitespaces),
-                    notificationType: "meeting",
-                    meetingTime: meetingTime.trimmingCharacters(in: .whitespaces),
-                    location: location.trimmingCharacters(in: .whitespaces)
-                )
-                await MainActor.run {
-                    isSending = false
-                    successAlert = true
-                }
-            } catch {
-                await MainActor.run {
-                    isSending = false
-                    errorMessage = "Failed to send invitation: \(error.localizedDescription)"
-                }
             }
         }
     }
