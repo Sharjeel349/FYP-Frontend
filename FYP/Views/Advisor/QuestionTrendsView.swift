@@ -23,6 +23,20 @@ struct QuestionTrendsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                if viewModel.scope == .overall {
+                    NavigationLink {
+                        PolicyListView()
+                    } label: {
+                        HStack {
+                            Label("University Policies", systemImage: "books.vertical")
+                                .font(.headline)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.bold())
+                        }
+                        .padding()
+                        .background(.background, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                }
                 filters
                 if let report = viewModel.report {
                     summary(report)
