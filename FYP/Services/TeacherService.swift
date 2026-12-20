@@ -31,8 +31,20 @@ class TeacherService {
         return try JSONDecoder().decode(CognitiveAnalytics.self, from: data)
     }
     
+    private func courseReport(_ path: String) async throws -> Data {
+        let auth = AuthService.shared
+        guard let token = auth.advisorToken else {
+            throw NSError(domain: "Login", code: 401, userInfo: [
+                NSLocalizedDescriptionKey: "Please log in again to view this report."
+            ])
+        }
+        let data = try await network.request(url: path, method: "GET", bearerToken: token)
+        guard auth.advisorToken == token else { throw CancellationError() }
+        return data
+    }
+
     func fetchTeacherCourses(teacherId: Int) async throws -> [CourseOfferingItem] {
-        let data = try await network.request(url: "/teacher/\(teacherId)/courses", method: "GET")
+        let data = try await courseReport("/teacher/\(teacherId)/courses")
         return try JSONDecoder().decode([CourseOfferingItem].self, from: data)
     }
 
@@ -42,10 +54,17 @@ class TeacherService {
            let encoded = cid.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
             endpoint += "&course_id=\(encoded)"
         }
-        let data = try await network.request(url: endpoint, method: "GET")
+        let data = try await courseReport(endpoint)
         return try JSONDecoder().decode([SubjectStressItem].self, from: data)
     }
-    
+
+    func fetchOverallSubjectStress(period: TrendPeriod) async throws -> [SubjectStressSummary] {
+        let data = try await courseReport("/teacher/subject-stress?\(period.query)")
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode([SubjectStressSummary].self, from: data)
+    }
+
     func fetchQuestionTrends(scope: TrendScope, period: TrendPeriod) async throws -> QuestionTrends {
         let auth = AuthService.shared
         let teacherId = scope == .advisees ? try auth.requireTeacherId() : nil

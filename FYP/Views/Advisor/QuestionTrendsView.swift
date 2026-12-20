@@ -27,17 +27,15 @@ struct QuestionTrendsView: View {
                     NavigationLink {
                         PolicyListView()
                     } label: {
-                        HStack {
-                            Label("University Policies", systemImage: "books.vertical")
-                                .font(.headline)
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.bold())
-                        }
-                        .padding()
-                        .background(.background, in: RoundedRectangle(cornerRadius: 14))
+                        adminLink("University Policies", icon: "books.vertical")
+                    }
+                    NavigationLink {
+                        SubjectStressView(period: viewModel.period)
+                    } label: {
+                        adminLink("Stress by Subject", icon: "chart.bar")
                     }
                 }
-                filters
+                ReportPeriodPicker(scope: viewModel.scope, period: $viewModel.period)
                 if let report = viewModel.report {
                     summary(report)
                     Picker("Report", selection: $showSuggestive) {
@@ -86,24 +84,14 @@ struct QuestionTrendsView: View {
         }
     }
 
-    private var filters: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Label(viewModel.scope == .overall ? "All students" : "All advisees", systemImage: "person.2.fill")
-                    .foregroundStyle(navy)
-                Spacer()
-                DatePicker("Ending", selection: $viewModel.period.endDate, in: ...Date(), displayedComponents: .date)
-                    .fixedSize()
-            }
-            .font(.subheadline)
-
-            Picker("Period", selection: $viewModel.period.days) {
-                ForEach([7, 30, 90], id: \.self) { days in
-                    Text("\(days) days").tag(days)
-                }
-            }
-            .pickerStyle(.segmented)
+    private func adminLink(_ title: String, icon: String) -> some View {
+        HStack {
+            Label(title, systemImage: icon).font(.headline)
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption.bold())
         }
+        .padding()
+        .background(.background, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func summary(_ report: QuestionTrends) -> some View {

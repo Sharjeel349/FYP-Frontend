@@ -427,6 +427,9 @@ struct CourseAnalyticsView: View {
                     .cornerRadius(12)
             }
 
+            SubjectStressChart(subjects: subjectStress.map(\.summary))
+                .foregroundStyle(.primary)
+
             ForEach(subjectStress) { item in
                 let isExpanded = expandedStressCourseId == item.courseId
                 VStack(alignment: .leading, spacing: 8) {
