@@ -16,7 +16,6 @@ struct StudentDossierView: View {
     @State private var showLogNoteSheet = false
     @State private var showSendMeetingSheet = false
     @State private var noteSuccessAlert = false
-    @State private var showSaveError = false
     
     enum DossierTab: String, CaseIterable {
         case summary = "AI Executive Summary"
@@ -125,7 +124,9 @@ struct StudentDossierView: View {
             await viewModel.loadDossier(studentId: studentId)
         }
         .sheet(isPresented: $showLogNoteSheet) {
-            logNoteModal
+            AdvisoryNoteSheet(studentId: studentId, viewModel: viewModel) {
+                noteSuccessAlert = true
+            }
         }
         .sheet(isPresented: $showSendMeetingSheet) {
             SendMeetingSheet(
@@ -136,7 +137,7 @@ struct StudentDossierView: View {
         .alert("Counseling Note Saved", isPresented: $noteSuccessAlert) {
             Button("OK", role: .cancel) { }
         } message: {
-            Text("The official counseling note has been archived to the database and an in-app notification was dispatched to the student.")
+            Text("The counseling note has been saved to the student’s record.")
         }
     }
     
@@ -880,47 +881,6 @@ struct StudentDossierView: View {
             }
         }
         .padding(.top, 6)
-    }
-    
-    // MARK: - Counseling Note Sheet
-    private var logNoteModal: some View {
-        NavigationView {
-            Form {
-                Section(header: Text("Counseling Note Details")) {
-                    TextEditor(text: $viewModel.newNoteText)
-                        .frame(minHeight: 100)
-                }
-                
-                Section(header: Text("Action Plan & Follow-up")) {
-                    TextField("e.g. Retake CS-211 OOP in Summer", text: $viewModel.newActionPlan)
-                }
-            }
-            .alert("Could not save note", isPresented: $showSaveError) {
-                Button("OK", role: .cancel) { }
-            } message: {
-                Text(viewModel.saveErrorMessage ?? "")
-            }
-            .navigationTitle("Log Advisory Note")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Cancel") { showLogNoteSheet = false }
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Save") {
-                        Task {
-                            if await viewModel.saveNote(studentId: studentId) {
-                                showLogNoteSheet = false
-                                noteSuccessAlert = true
-                            } else {
-                                showSaveError = true
-                            }
-                        }
-                    }
-                    .disabled(!viewModel.canSaveNote)
-                }
-            }
-        }
     }
     
     private func initials(name: String) -> String {

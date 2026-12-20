@@ -252,6 +252,30 @@ struct AdvisorDashboardView: View {
                 .shadow(color: .black.opacity(0.04), radius: 4, x: 0, y: 2)
             }
             
+            NavigationLink(destination: QuestionTrendsView()) {
+                HStack(spacing: 14) {
+                    Image(systemName: "chart.line.uptrend.xyaxis")
+                        .foregroundColor(Color(red: 0.14, green: 0.36, blue: 0.58))
+                        .font(.title2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Question Trends")
+                            .font(.subheadline.bold())
+                            .foregroundColor(.black)
+                        Text("Top topics and suggestive questions for all advisees")
+                            .font(.caption2)
+                            .foregroundColor(.gray)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundColor(.gray)
+                }
+                .padding(14)
+                .background(Color.white)
+                .cornerRadius(12)
+                .shadow(color: .black.opacity(0.04), radius: 4, x: 0, y: 2)
+            }
+
             Button(action: {
                 showBroadcastSheet = true
             }) {

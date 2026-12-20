@@ -3,6 +3,7 @@ import Foundation
 class AuthService {
     static let shared = AuthService()
     private let network = NetworkManager()
+    private(set) var advisorToken: String?
     
     func login(email: String, password: String) async throws -> AuthResponse {
         let body: [String: Any] = [
@@ -12,6 +13,7 @@ class AuthService {
         let data = try await network.request(url: "/auth/login", method: "POST", body: body)
         let authResponse = try JSONDecoder().decode(AuthResponse.self, from: data)
         
+        advisorToken = authResponse.advisorToken
         UserDefaults.standard.set(authResponse.userId, forKey: "user_id")
         UserDefaults.standard.set(authResponse.role, forKey: "user_role")
         UserDefaults.standard.set(authResponse.name, forKey: "user_name")
@@ -29,6 +31,12 @@ class AuthService {
     }
 
     func logout() {
+        if let token = advisorToken {
+            advisorToken = nil
+            Task {
+                _ = try? await network.request(url: "/auth/logout", method: "POST", bearerToken: token)
+            }
+        }
         let defaults = UserDefaults.standard
         for key in ["user_id", "user_role", "user_name", "student_id", "teacher_id"] {
             defaults.removeObject(forKey: key)

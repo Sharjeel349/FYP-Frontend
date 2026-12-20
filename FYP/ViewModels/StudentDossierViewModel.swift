@@ -70,7 +70,7 @@ class StudentDossierViewModel: ObservableObject {
                 studentId: studentId, noteText: newNoteText, actionPlan: newActionPlan
             )
             // The note is already saved even if refreshing the timeline fails.
-            if let notes = try? await service.fetchAdvisoryNotes(studentId: studentId) {
+            if dossier != nil, let notes = try? await service.fetchAdvisoryNotes(studentId: studentId) {
                 advisoryNotes = notes
             } else {
                 advisoryNotes.insert(savedNote, at: 0)

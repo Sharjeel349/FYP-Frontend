@@ -59,7 +59,7 @@ class NetworkManager {
     }()
 
     
-    func request(url: String, method: String, body: [String: Any]? = nil) async throws -> Data {
+    func request(url: String, method: String, body: [String: Any]? = nil, bearerToken: String? = nil) async throws -> Data {
         let cleanBase = baseURL.hasSuffix("/") ? String(baseURL.dropLast()) : baseURL
         let rawEndpoint = url.hasPrefix("/") ? url : "/" + url
         let cleanEndpoint: String
@@ -76,6 +76,9 @@ class NetworkManager {
         request.httpMethod = method
         request.timeoutInterval = 300 // 5 minutes
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let bearerToken {
+            request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
+        }
         
         // Adding body data here for POST method call
         if let body = body {

@@ -46,6 +46,41 @@ class TeacherService {
         return try JSONDecoder().decode([SubjectStressItem].self, from: data)
     }
     
+    func fetchQuestionTrends(scope: TrendScope, period: TrendPeriod) async throws -> QuestionTrends {
+        let auth = AuthService.shared
+        let teacherId = scope == .advisees ? try auth.requireTeacherId() : nil
+        let base = teacherId.map { "/teacher/\($0)" } ?? "/teacher"
+        let path = "\(base)/query-trends?scope=\(scope.rawValue)&\(period.query)"
+        let token = scope == .overall ? auth.advisorToken : nil
+        let data = try await network.request(url: path, method: "GET", bearerToken: token)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        decoder.dateDecodingStrategy = .formatted(TrendPeriod.dateFormat)
+        let report = try decoder.decode(QuestionTrends.self, from: data)
+        // Older advisor responses omit scope.
+        guard (report.scope ?? .advisees) == scope, report.teacherId == teacherId else {
+            throw URLError(.badServerResponse)
+        }
+        return report
+    }
+
+    func fetchSuggestiveQuestions(scope: TrendScope, period: TrendPeriod) async throws -> [SuggestiveQuestion] {
+        let auth = AuthService.shared
+        let teacherId = scope == .advisees ? try auth.requireTeacherId() : nil
+        guard let token = auth.advisorToken else {
+            throw NSError(domain: "Login", code: 401, userInfo: [
+                NSLocalizedDescriptionKey: "Please log in again to view questions."
+            ])
+        }
+        let base = teacherId.map { "/teacher/\($0)" } ?? "/teacher"
+        let path = "\(base)/suggestive-questions?\(period.query)"
+        let data = try await network.request(url: path, method: "GET", bearerToken: token)
+        guard token == auth.advisorToken else { throw CancellationError() }
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode([SuggestiveQuestion].self, from: data)
+    }
+
     func fetchStudentDossier(studentId: String) async throws -> StudentAcademicDossier {
         let data = try await network.request(url: "/teacher/student/\(studentId)/brief", method: "GET")
         return try JSONDecoder().decode(StudentAcademicDossier.self, from: data)
@@ -64,7 +99,9 @@ class TeacherService {
             "note_text": noteText,
             "action_plan": actionPlan
         ]
-        let data = try await network.request(url: "/teacher/advisory-notes", method: "POST", body: body)
+        let data = try await network.request(
+            url: "/teacher/advisory-notes", method: "POST", body: body, bearerToken: AuthService.shared.advisorToken
+        )
         return try JSONDecoder().decode(AdvisoryNoteItem.self, from: data)
     }
 }

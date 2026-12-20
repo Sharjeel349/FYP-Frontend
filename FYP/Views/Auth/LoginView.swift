@@ -40,6 +40,15 @@ struct LoginView: View {
                 if viewModel.loggedInRole.lowercased() == "teacher" {
                     AdvisorDashboardView(onLogout: viewModel.logout)
                         .navigationBarBackButtonHidden()
+                } else if viewModel.loggedInRole.lowercased() == "admin" {
+                    QuestionTrendsView(scope: .overall)
+                        .navigationBarBackButtonHidden()
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button("Logout", action: viewModel.logout)
+                                    .foregroundStyle(.red)
+                            }
+                        }
                 } else if viewModel.loggedInRole.lowercased() == "psychiatrist" {
                     PsychiatristDashboardView()
                         .navigationBarBackButtonHidden()

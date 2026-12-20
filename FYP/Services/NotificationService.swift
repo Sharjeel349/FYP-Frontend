@@ -70,7 +70,8 @@ class NotificationService {
             body["location"] = loc
         }
         
-        let data = try await network.request(url: "/notifications", method: "POST", body: body)
+        let token = teacherId != nil && studentId != nil ? AuthService.shared.advisorToken : nil
+        let data = try await network.request(url: "/notifications", method: "POST", body: body, bearerToken: token)
         return try JSONDecoder().decode(AppNotification.self, from: data)
     }
 }
