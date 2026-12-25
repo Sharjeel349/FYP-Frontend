@@ -30,6 +30,11 @@ struct QuestionTrendsView: View {
                         adminLink("University Policies", icon: "books.vertical")
                     }
                     NavigationLink {
+                        ChatUsageView()
+                    } label: {
+                        adminLink("Chatbot Usage", icon: "person.3")
+                    }
+                    NavigationLink {
                         SubjectStressView(period: viewModel.period)
                     } label: {
                         adminLink("Stress by Subject", icon: "chart.bar")

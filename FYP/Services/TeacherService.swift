@@ -58,6 +58,18 @@ class TeacherService {
         return try JSONDecoder().decode([SubjectStressItem].self, from: data)
     }
 
+    func fetchChatUsage(start: Date, end: Date) async throws -> [ChatUsageRow] {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.calendar = Calendar(identifier: .gregorian)
+        format.timeZone = .current
+        format.dateFormat = "yyyy-MM-dd"
+        let data = try await courseReport("/teacher/chat-usage?start_date=\(format.string(from: start))&end_date=\(format.string(from: end))")
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode([ChatUsageRow].self, from: data)
+    }
+
     func fetchOverallSubjectStress(period: TrendPeriod) async throws -> [SubjectStressSummary] {
         let data = try await courseReport("/teacher/subject-stress?\(period.query)")
         let decoder = JSONDecoder()
