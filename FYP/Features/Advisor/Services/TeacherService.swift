@@ -43,6 +43,13 @@ class TeacherService {
         return data
     }
 
+    func dashboardFeatures(teacherId: Int) async throws -> AdvisorDashboardFeatures {
+        let data = try await courseReport("/teacher/\(teacherId)/dashboard-features")
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(AdvisorDashboardFeatures.self, from: data)
+    }
+
     func emotionReport<T: Decodable>(_ suffix: String = "") async throws -> T {
         let teacherId = try AuthService.shared.requireTeacherId()
         let data = try await courseReport("/teacher/\(teacherId)/emotions\(suffix)")

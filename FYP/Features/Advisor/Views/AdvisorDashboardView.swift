@@ -40,14 +40,22 @@ struct AdvisorDashboardView: View {
                             // 2. Section Selector Tabs
                             sectionSelector
                             
-                            // 3. Quick Action Grid
-                            quickActionsGrid
-
-                            CourseTrackingCard(section: viewModel.selectedSection)
-                            StudentEmotionCard(students: viewModel.filteredAdvisees)
-                            
-                            // 4. Advisees List Header & Cards
-                            adviseesSection
+                            if let flags = viewModel.features {
+                                if flags.hasQuickActions {
+                                    quickActionsGrid(flags)
+                                }
+                                if flags.courseTracking {
+                                    CourseTrackingCard(section: viewModel.selectedSection)
+                                }
+                                if flags.studentByEmotion {
+                                    StudentEmotionCard(students: viewModel.filteredAdvisees)
+                                }
+                                if flags.adviseeStudents {
+                                    adviseesSection
+                                }
+                            } else if let error = viewModel.featureError {
+                                Text(error).font(.footnote).foregroundStyle(.secondary)
+                            }
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal)
@@ -73,12 +81,14 @@ struct AdvisorDashboardView: View {
 
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: 14) {
-                        Button(action: {
-                            showBroadcastSheet = true
-                        }) {
-                            Image(systemName: "megaphone.fill")
-                                .font(.subheadline)
-                                .foregroundColor(Color(red: 0.55, green: 0.25, blue: 0.82))
+                        if viewModel.features?.broadcast == true && !viewModel.isLoading {
+                            Button(action: {
+                                showBroadcastSheet = true
+                            }) {
+                                Image(systemName: "megaphone.fill")
+                                    .font(.subheadline)
+                                    .foregroundColor(Color(red: 0.55, green: 0.25, blue: 0.82))
+                            }
                         }
                         
                         Button(action: {
@@ -127,19 +137,21 @@ struct AdvisorDashboardView: View {
                 }
                 Spacer()
                 
-                NavigationLink(destination: AtRiskRadarView(atRiskStudents: viewModel.atRiskStudents)) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.caption)
-                        Text("\(viewModel.atRiskStudents.count) At-Risk")
-                            .font(.subheadline)
-                            .fontWeight(.bold)
+                if viewModel.features?.atRiskRadar == true {
+                    NavigationLink(destination: AtRiskRadarView(atRiskStudents: viewModel.atRiskStudents)) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.caption)
+                            Text("\(viewModel.atRiskStudents.count) At-Risk")
+                                .font(.subheadline)
+                                .fontWeight(.bold)
+                        }
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Color.red.opacity(0.85))
+                        .cornerRadius(20)
                     }
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Color.red.opacity(0.85))
-                    .cornerRadius(20)
                 }
             }
         }
@@ -186,43 +198,76 @@ struct AdvisorDashboardView: View {
     }
     
     // MARK: - Quick Action Grid
-    private var quickActionsGrid: some View {
+    private func quickActionsGrid(_ flags: AdvisorDashboardFeatures) -> some View {
         VStack(spacing: 12) {
-            HStack(spacing: 14) {
-                NavigationLink(destination: AtRiskRadarView(atRiskStudents: viewModel.atRiskStudents)) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Image(systemName: "exclamationmark.shield.fill")
-                            .foregroundColor(.red)
-                            .font(.title2)
-                        Text("At-Risk Radar")
-                            .font(.subheadline)
-                            .fontWeight(.bold)
-                            .foregroundColor(.black)
-                        Text("\(viewModel.atRiskStudents.count) Need Attention")
-                            .font(.caption2)
-                            .foregroundColor(.gray)
+            if flags.atRiskRadar || flags.cognitiveHealth {
+                HStack(spacing: 14) {
+                    if flags.atRiskRadar {
+                        NavigationLink(destination: AtRiskRadarView(atRiskStudents: viewModel.atRiskStudents)) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Image(systemName: "exclamationmark.shield.fill")
+                                    .foregroundColor(.red)
+                                    .font(.title2)
+                                Text("At-Risk Radar")
+                                    .font(.subheadline)
+                                    .fontWeight(.bold)
+                                    .foregroundColor(.black)
+                                Text("\(viewModel.atRiskStudents.count) Need Attention")
+                                    .font(.caption2)
+                                    .foregroundColor(.gray)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                            .background(Color.white)
+                            .cornerRadius(12)
+                            .shadow(color: .black.opacity(0.04), radius: 4, x: 0, y: 2)
+                        }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-                    .background(Color.white)
-                    .cornerRadius(12)
-                    .shadow(color: .black.opacity(0.04), radius: 4, x: 0, y: 2)
+
+                    if flags.cognitiveHealth {
+                        NavigationLink(destination: CognitiveHealthView(analytics: viewModel.cognitiveAnalytics)) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Image(systemName: "waveform.path.ecg")
+                                    .foregroundColor(Color(red: 0.14, green: 0.36, blue: 0.58))
+                                    .font(.title2)
+                                Text("Cognitive Health")
+                                    .font(.subheadline)
+                                    .fontWeight(.bold)
+                                    .foregroundColor(.black)
+                                Text(viewModel.cognitiveAnalytics?.dominantState ?? "EEG Telemetry Active")
+                                    .font(.caption2)
+                                    .foregroundColor(.gray)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                            .background(Color.white)
+                            .cornerRadius(12)
+                            .shadow(color: .black.opacity(0.04), radius: 4, x: 0, y: 2)
+                        }
+                    }
                 }
-                
-                NavigationLink(destination: CognitiveHealthView(analytics: viewModel.cognitiveAnalytics)) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Image(systemName: "waveform.path.ecg")
+            }
+
+            if flags.courseAnalytics {
+                NavigationLink(destination: CourseAnalyticsView(courses: viewModel.courses, subjectStress: viewModel.subjectStress)) {
+                    HStack(spacing: 14) {
+                        Image(systemName: "chart.bar.xaxis")
                             .foregroundColor(Color(red: 0.14, green: 0.36, blue: 0.58))
                             .font(.title2)
-                        Text("Cognitive Health")
-                            .font(.subheadline)
-                            .fontWeight(.bold)
-                            .foregroundColor(.black)
-                        Text(viewModel.cognitiveAnalytics?.dominantState ?? "EEG Telemetry Active")
-                            .font(.caption2)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Course Analytics & Grade Distribution")
+                                .font(.subheadline)
+                                .fontWeight(.bold)
+                                .foregroundColor(.black)
+                            Text("Bell curve, passing rates & diagnostics")
+                                .font(.caption2)
+                                .foregroundColor(.gray)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
                             .foregroundColor(.gray)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
                     .background(Color.white)
                     .cornerRadius(12)
@@ -230,93 +275,74 @@ struct AdvisorDashboardView: View {
                 }
             }
             
-            NavigationLink(destination: CourseAnalyticsView(courses: viewModel.courses, subjectStress: viewModel.subjectStress)) {
-                HStack(spacing: 14) {
-                    Image(systemName: "chart.bar.xaxis")
-                        .foregroundColor(Color(red: 0.14, green: 0.36, blue: 0.58))
-                        .font(.title2)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Course Analytics & Grade Distribution")
-                            .font(.subheadline)
-                            .fontWeight(.bold)
-                            .foregroundColor(.black)
-                        Text("Bell curve, passing rates & diagnostics")
-                            .font(.caption2)
+            if flags.semesterStress {
+                NavigationLink(destination: SemesterStressView(advisorSection: viewModel.selectedSection)) {
+                    Label("Student stress by semester", systemImage: "chart.bar")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .background(Color.white)
+                        .cornerRadius(12)
+                }
+            }
+
+            if flags.questionTrends {
+                NavigationLink(destination: QuestionTrendsView()) {
+                    HStack(spacing: 14) {
+                        Image(systemName: "chart.line.uptrend.xyaxis")
+                            .foregroundColor(Color(red: 0.14, green: 0.36, blue: 0.58))
+                            .font(.title2)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Question Trends")
+                                .font(.subheadline.bold())
+                                .foregroundColor(.black)
+                            Text("Top topics and suggestive questions for all advisees")
+                                .font(.caption2)
+                                .foregroundColor(.gray)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
                             .foregroundColor(.gray)
                     }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundColor(.gray)
-                }
-                .padding(14)
-                .background(Color.white)
-                .cornerRadius(12)
-                .shadow(color: .black.opacity(0.04), radius: 4, x: 0, y: 2)
-            }
-            
-            NavigationLink(destination: SemesterStressView(advisorSection: viewModel.selectedSection)) {
-                Label("Student stress by semester", systemImage: "chart.bar")
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
                     .background(Color.white)
                     .cornerRadius(12)
-            }
-
-            NavigationLink(destination: QuestionTrendsView()) {
-                HStack(spacing: 14) {
-                    Image(systemName: "chart.line.uptrend.xyaxis")
-                        .foregroundColor(Color(red: 0.14, green: 0.36, blue: 0.58))
-                        .font(.title2)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Question Trends")
-                            .font(.subheadline.bold())
-                            .foregroundColor(.black)
-                        Text("Top topics and suggestive questions for all advisees")
-                            .font(.caption2)
-                            .foregroundColor(.gray)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundColor(.gray)
+                    .shadow(color: .black.opacity(0.04), radius: 4, x: 0, y: 2)
                 }
-                .padding(14)
-                .background(Color.white)
-                .cornerRadius(12)
-                .shadow(color: .black.opacity(0.04), radius: 4, x: 0, y: 2)
             }
 
-            Button(action: {
-                showBroadcastSheet = true
-            }) {
-                HStack(spacing: 14) {
-                    ZStack {
-                        Circle()
-                            .fill(LinearGradient(colors: [Color.purple, Color.indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            .frame(width: 36, height: 36)
-                        Image(systemName: "megaphone.fill")
-                            .foregroundColor(.white)
-                            .font(.system(size: 14))
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Broadcast Announcement to All Students")
+            if flags.broadcast {
+                Button(action: {
+                    showBroadcastSheet = true
+                }) {
+                    HStack(spacing: 14) {
+                        ZStack {
+                            Circle()
+                                .fill(LinearGradient(colors: [Color.purple, Color.indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: 36, height: 36)
+                            Image(systemName: "megaphone.fill")
+                                .foregroundColor(.white)
+                                .font(.system(size: 14))
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Broadcast Announcement to All Students")
+                                .font(.subheadline)
+                                .fontWeight(.bold)
+                                .foregroundColor(.black)
+                            Text("Notify all advisees with an in-app announcement")
+                                .font(.caption2)
+                                .foregroundColor(.gray)
+                        }
+                        Spacer()
+                        Image(systemName: "paperplane.fill")
                             .font(.subheadline)
-                            .fontWeight(.bold)
-                            .foregroundColor(.black)
-                        Text("Notify all advisees with an in-app announcement")
-                            .font(.caption2)
-                            .foregroundColor(.gray)
+                            .foregroundColor(Color.purple)
                     }
-                    Spacer()
-                    Image(systemName: "paperplane.fill")
-                        .font(.subheadline)
-                        .foregroundColor(Color.purple)
+                    .padding(14)
+                    .background(Color.white)
+                    .cornerRadius(12)
+                    .shadow(color: .black.opacity(0.04), radius: 4, x: 0, y: 2)
                 }
-                .padding(14)
-                .background(Color.white)
-                .cornerRadius(12)
-                .shadow(color: .black.opacity(0.04), radius: 4, x: 0, y: 2)
             }
         }
     }

@@ -7,6 +7,22 @@
 
 import Foundation
 
+struct AdvisorDashboardFeatures: Decodable {
+    let atRiskRadar: Bool
+    let cognitiveHealth: Bool
+    let courseAnalytics: Bool
+    let semesterStress: Bool
+    let questionTrends: Bool
+    let studentByEmotion: Bool
+    let courseTracking: Bool
+    let broadcast: Bool
+    let adviseeStudents: Bool
+
+    var hasQuickActions: Bool {
+        atRiskRadar || cognitiveHealth || courseAnalytics || semesterStress || questionTrends || broadcast
+    }
+}
+
 struct TeacherProfile: Codable {
     let teacherId: Int
     let name: String

@@ -10,6 +10,8 @@ import Combine
 
 @MainActor
 class TeacherDashboardViewModel: ObservableObject {
+    @Published private(set) var features: AdvisorDashboardFeatures?
+    @Published private(set) var featureError: String?
     @Published var teacherProfile: TeacherProfile?
     @Published var advisees: [AdviseeStudent] = []
     @Published var atRiskStudents: [AtRiskStudent] = []
@@ -26,6 +28,9 @@ class TeacherDashboardViewModel: ObservableObject {
     }
     
     func loadDashboardData() {
+        guard !isLoading else { return }
+        features = nil
+        featureError = nil
         isLoading = true
         errorMessage = nil
         
@@ -43,10 +48,20 @@ class TeacherDashboardViewModel: ObservableObject {
             let service = TeacherService.shared
             async let profile = try? service.fetchTeacherProfile(teacherId: teacherId)
             async let students = try? service.fetchAdvisees(teacherId: teacherId)
-            async let atRisk = try? service.fetchAtRiskStudents(teacherId: teacherId)
-            async let analytics = try? service.fetchCognitiveAnalytics(teacherId: teacherId)
-            async let offerings = try? service.fetchTeacherCourses(teacherId: teacherId)
-            async let stress = try? service.fetchSubjectStress(teacherId: teacherId)
+            do {
+                features = try await service.dashboardFeatures(teacherId: teacherId)
+            } catch {
+                featureError = "Could not load dashboard options. " + error.localizedDescription
+            }
+            let flags = features
+            async let atRisk = flags?.atRiskRadar == true
+                ? try? service.fetchAtRiskStudents(teacherId: teacherId) : nil
+            async let analytics = flags?.cognitiveHealth == true
+                ? try? service.fetchCognitiveAnalytics(teacherId: teacherId) : nil
+            async let offerings = flags?.courseAnalytics == true
+                ? try? service.fetchTeacherCourses(teacherId: teacherId) : nil
+            async let stress = flags?.courseAnalytics == true
+                ? try? service.fetchSubjectStress(teacherId: teacherId) : nil
 
             teacherProfile = await profile
             advisees = await students ?? []
