@@ -169,15 +169,19 @@ class NetworkManager {
         fileData: Data,
         fileName: String,
         mimeType: String = "audio/m4a",
-        parameters: [String: String]? = nil
+        parameters: [String: String]? = nil,
+        bearerToken: String? = nil
     ) async throws -> (URLSession.AsyncBytes, URLResponse) {
-        let request = try makeUploadRequest(
+        var request = try makeUploadRequest(
             url: url,
             fileData: fileData,
             fileName: fileName,
             mimeType: mimeType,
             parameters: parameters
         )
+        if let bearerToken {
+            request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
+        }
         let (bytes, response) = try await NetworkManager.session.bytes(for: request)
         if let httpResponse = response as? HTTPURLResponse,
            !(200...299).contains(httpResponse.statusCode) {

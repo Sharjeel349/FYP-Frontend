@@ -42,6 +42,9 @@ struct AdvisorDashboardView: View {
                             
                             // 3. Quick Action Grid
                             quickActionsGrid
+
+                            CourseTrackingCard(section: viewModel.selectedSection)
+                            StudentEmotionCard(students: viewModel.filteredAdvisees)
                             
                             // 4. Advisees List Header & Cards
                             adviseesSection

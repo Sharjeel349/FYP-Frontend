@@ -16,7 +16,6 @@ struct PsychiatristStudentDetailView: View {
     
     @StateObject private var viewModel = PsychiatristStudentDetailViewModel()
     @State private var selectedTab: DetailTab = .eegGraph
-    @State private var chartMode: ChartMode = .stressRatio
     @State private var showMeetingSheet: Bool = false
     
     enum DetailTab: String, CaseIterable {
@@ -24,10 +23,6 @@ struct PsychiatristStudentDetailView: View {
         case stressedMessages = "Stressed Messages"
     }
     
-    enum ChartMode: String, CaseIterable {
-        case stressRatio = "Stress Ratio"
-        case brainwaves = "Alpha / Beta / Theta"
-    }
     
     private let pageBackground = Color(red: 0.95, green: 0.97, blue: 0.98)
     private let clinicalGradient = LinearGradient(
@@ -80,7 +75,7 @@ struct PsychiatristStudentDetailView: View {
                     } else {
                         switch selectedTab {
                         case .eegGraph:
-                            eegGraphSection
+                            StudentEEGGraphs(viewModel: viewModel)
                         case .stressedMessages:
                             stressedMessagesSection
                         }
@@ -204,8 +199,94 @@ struct PsychiatristStudentDetailView: View {
         .cornerRadius(10)
     }
     
+    // MARK: - Tab 2: Stressed Messages
+    private var stressedMessagesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Flagged Stressed Student Messages")
+                    .font(.subheadline)
+                    .fontWeight(.bold)
+                Spacer()
+                Text("\(viewModel.stressedMessages.count) flagged")
+                    .font(.caption)
+                    .foregroundColor(.gray)
+            }
+
+            if viewModel.stressedMessages.isEmpty {
+                emptyStateCard(
+                    icon: "bubble.left.and.exclamationmark.bubble.right",
+                    title: "No Flagged Stressed Messages",
+                    subtitle: "This student's stress was detected from EEG telemetry rather than chat messages."
+                )
+            } else {
+                ForEach(viewModel.stressedMessages) { msg in
+                    let badgeColor = StressColorHelper.color(for: msg.emotion)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            HStack(spacing: 5) {
+                                Image(systemName: "exclamationmark.circle.fill")
+                                    .font(.caption)
+                                Text(msg.emotion)
+                                    .font(.caption2)
+                                    .fontWeight(.bold)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(badgeColor.opacity(0.14))
+                            .foregroundColor(badgeColor)
+                            .cornerRadius(6)
+
+                            Spacer()
+
+                            Text(msg.timeAgo)
+                                .font(.caption2)
+                                .foregroundColor(.gray)
+                        }
+
+                        Text(msg.messageText)
+                            .font(.body)
+                            .foregroundColor(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        HStack {
+                            Image(systemName: "text.bubble")
+                                .font(.caption2)
+                                .foregroundColor(.gray)
+                            Text("\(msg.sessionTitle) • Session #\(msg.sessionId)")
+                                .font(.caption2)
+                                .foregroundColor(.gray)
+                            Spacer()
+                            Text(StressColorHelper.shortDate(from: msg.timestamp))
+                                .font(.caption2)
+                                .foregroundColor(.gray)
+                        }
+                    }
+                    .padding(14)
+                    .background(Color.white)
+                    .cornerRadius(14)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14)
+                            .stroke(badgeColor.opacity(0.25), lineWidth: 1)
+                    )
+                    .shadow(color: Color.black.opacity(0.04), radius: 4, x: 0, y: 2)
+                }
+            }
+        }
+    }
+}
+
+struct StudentEEGGraphs: View {
+    @ObservedObject var viewModel: PsychiatristStudentDetailViewModel
+    @State private var chartMode: ChartMode = .stressRatio
+
+    enum ChartMode: String, CaseIterable {
+        case stressRatio = "Stress Ratio"
+        case brainwaves = "Alpha / Beta / Theta"
+    }
+
     // MARK: - Tab 1: EEG Session Graph
-    private var eegGraphSection: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if viewModel.eegSessions.isEmpty {
                 emptyStateCard(
@@ -528,82 +609,6 @@ struct PsychiatristStudentDetailView: View {
         .shadow(color: Color.black.opacity(0.04), radius: 4, x: 0, y: 2)
     }
     
-    // MARK: - Tab 2: Stressed Messages
-    private var stressedMessagesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Flagged Stressed Student Messages")
-                    .font(.subheadline)
-                    .fontWeight(.bold)
-                Spacer()
-                Text("\(viewModel.stressedMessages.count) flagged")
-                    .font(.caption)
-                    .foregroundColor(.gray)
-            }
-            
-            if viewModel.stressedMessages.isEmpty {
-                emptyStateCard(
-                    icon: "bubble.left.and.exclamationmark.bubble.right",
-                    title: "No Flagged Stressed Messages",
-                    subtitle: "This student's stress was detected from EEG telemetry rather than chat messages."
-                )
-            } else {
-                ForEach(viewModel.stressedMessages) { msg in
-                    let badgeColor = StressColorHelper.color(for: msg.emotion)
-                    
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            HStack(spacing: 5) {
-                                Image(systemName: "exclamationmark.circle.fill")
-                                    .font(.caption)
-                                Text(msg.emotion)
-                                    .font(.caption2)
-                                    .fontWeight(.bold)
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(badgeColor.opacity(0.14))
-                            .foregroundColor(badgeColor)
-                            .cornerRadius(6)
-                            
-                            Spacer()
-                            
-                            Text(msg.timeAgo)
-                                .font(.caption2)
-                                .foregroundColor(.gray)
-                        }
-                        
-                        Text(msg.messageText)
-                            .font(.body)
-                            .foregroundColor(.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        
-                        HStack {
-                            Image(systemName: "text.bubble")
-                                .font(.caption2)
-                                .foregroundColor(.gray)
-                            Text("\(msg.sessionTitle) • Session #\(msg.sessionId)")
-                                .font(.caption2)
-                                .foregroundColor(.gray)
-                            Spacer()
-                            Text(StressColorHelper.shortDate(from: msg.timestamp))
-                                .font(.caption2)
-                                .foregroundColor(.gray)
-                        }
-                    }
-                    .padding(14)
-                    .background(Color.white)
-                    .cornerRadius(14)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(badgeColor.opacity(0.25), lineWidth: 1)
-                    )
-                    .shadow(color: Color.black.opacity(0.04), radius: 4, x: 0, y: 2)
-                }
-            }
-        }
-    }
-    
     private func legendDot(color: Color, label: String) -> some View {
         HStack(spacing: 4) {
             Circle().fill(color).frame(width: 7, height: 7)
@@ -612,22 +617,22 @@ struct PsychiatristStudentDetailView: View {
                 .foregroundColor(.gray)
         }
     }
-    
-    private func emptyStateCard(icon: String, title: String, subtitle: String) -> some View {
-        VStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 36))
-                .foregroundColor(.gray.opacity(0.6))
-            Text(title)
-                .font(.headline)
-            Text(subtitle)
-                .font(.caption)
-                .foregroundColor(.gray)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(32)
-        .background(Color.white)
-        .cornerRadius(16)
+}
+
+private func emptyStateCard(icon: String, title: String, subtitle: String) -> some View {
+    VStack(spacing: 10) {
+        Image(systemName: icon)
+            .font(.system(size: 36))
+            .foregroundColor(.gray.opacity(0.6))
+        Text(title)
+            .font(.headline)
+        Text(subtitle)
+            .font(.caption)
+            .foregroundColor(.gray)
+            .multilineTextAlignment(.center)
     }
+    .frame(maxWidth: .infinity)
+    .padding(32)
+    .background(Color.white)
+    .cornerRadius(16)
 }

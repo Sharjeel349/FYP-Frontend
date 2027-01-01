@@ -44,6 +44,7 @@ struct SemesterStressView: View {
                     }
                     .disabled(busy || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
+                RegistrationConfirmation()
             } else if let advisorSection {
                 LabeledContent("Section", value: advisorSection)
             }

@@ -87,7 +87,8 @@ class ChatService {
         if let studentId = studentId {
             body["student_id"] = studentId
         }
-        let data = try await network.request(url: "/\(sessionId)/text", method: "POST", body: body)
+        let data = try await network.request(url: "/\(sessionId)/text", method: "POST", body: body,
+                                             bearerToken: AuthService.shared.advisorToken)
         return try JSONDecoder().decode(VoiceResponse.self, from: data)
     }
 }

@@ -43,6 +43,20 @@ class TeacherService {
         return data
     }
 
+    func emotionReport<T: Decodable>(_ suffix: String = "") async throws -> T {
+        let teacherId = try AuthService.shared.requireTeacherId()
+        let data = try await courseReport("/teacher/\(teacherId)/emotions\(suffix)")
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(T.self, from: data)
+    }
+
+    func advisorEEG(studentId: String) async throws -> [StudentEEGSession] {
+        let teacherId = try AuthService.shared.requireTeacherId()
+        let data = try await courseReport("/teacher/\(teacherId)/emotions/\(studentId)/eeg")
+        return try JSONDecoder().decode([StudentEEGSession].self, from: data)
+    }
+
     func fetchTeacherCourses(teacherId: Int) async throws -> [CourseOfferingItem] {
         let data = try await courseReport("/teacher/\(teacherId)/courses")
         return try JSONDecoder().decode([CourseOfferingItem].self, from: data)

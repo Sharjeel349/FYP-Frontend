@@ -22,7 +22,8 @@ class VoiceService {
             url: endpoint,
             fileData: fileData,
             fileName: fileName,
-            parameters: parameters
+            parameters: parameters,
+            bearerToken: AuthService.shared.advisorToken
         )
 
         let decoder = JSONDecoder()

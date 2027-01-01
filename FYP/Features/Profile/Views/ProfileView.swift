@@ -44,6 +44,16 @@ struct ProfileView: View {
                                 .foregroundColor(.gray)
                         }
                         
+                        NavigationLink {
+                            CourseTrackingView(student: true)
+                        } label: {
+                            Label("My Course Plans", systemImage: "checklist")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding()
+                                .background(.background, in: RoundedRectangle(cornerRadius: 14))
+                        }
+
                         // 2. Middle Section: Academic Report Card
                         NavigationLink(destination: AcademicReportsView()){
                             VStack(alignment: .leading) {
