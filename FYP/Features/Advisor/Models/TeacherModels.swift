@@ -17,6 +17,7 @@ struct AdvisorDashboardFeatures: Decodable {
     let courseTracking: Bool
     let broadcast: Bool
     let adviseeStudents: Bool
+    let reassignAdvisor: Bool?
 
     var hasQuickActions: Bool {
         atRiskRadar || cognitiveHealth || courseAnalytics || semesterStress || questionTrends || broadcast

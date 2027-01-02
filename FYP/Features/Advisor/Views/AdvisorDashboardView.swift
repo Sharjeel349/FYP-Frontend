@@ -9,6 +9,9 @@ import SwiftUI
 
 struct AdvisorDashboardView: View {
     let onLogout: () -> Void
+    @State private var showTransfer = false
+    @State private var transferReceipt: String?
+    @State private var showTransferReceipt = false
     @StateObject private var viewModel = TeacherDashboardViewModel()
     @State private var showBroadcastSheet: Bool = false
     
@@ -41,6 +44,20 @@ struct AdvisorDashboardView: View {
                             sectionSelector
                             
                             if let flags = viewModel.features {
+                                if flags.reassignAdvisor == true {
+                                    Button { showTransfer = true } label: {
+                                        HStack(spacing: 14) {
+                                            Image(systemName: "person.2.badge.gearshape")
+                                                .font(.title2).foregroundStyle(.blue)
+                                            Text("Reassign Advisor").font(.subheadline.bold())
+                                            Spacer()
+                                            Image(systemName: "chevron.right").foregroundStyle(.gray)
+                                        }
+                                        .padding(14)
+                                        .background(.background, in: RoundedRectangle(cornerRadius: 12))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
                                 if flags.hasQuickActions {
                                     quickActionsGrid(flags)
                                 }
@@ -100,6 +117,20 @@ struct AdvisorDashboardView: View {
                         }
                     }
                 }
+            }
+            .sheet(isPresented: $showTransfer, onDismiss: {
+                if transferReceipt != nil {
+                    viewModel.selectedSection = "All"
+                    viewModel.loadDashboardData()
+                    showTransferReceipt = true
+                }
+            }) {
+                AdvisorTransferView { receipt in transferReceipt = receipt }
+            }
+            .alert("Advisor reassigned", isPresented: $showTransferReceipt) {
+                Button("OK") { transferReceipt = nil }
+            } message: {
+                Text(transferReceipt ?? "")
             }
             .sheet(isPresented: $showBroadcastSheet) {
                 BroadcastNotificationSheet()

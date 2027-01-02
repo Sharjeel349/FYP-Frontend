@@ -43,6 +43,23 @@ class TeacherService {
         return data
     }
 
+    func transferOptions() async throws -> AdvisorTransferOptions {
+        let teacherId = try AuthService.shared.requireTeacherId()
+        let data = try await courseReport("/teacher/\(teacherId)/advisor-transfer")
+        return try JSONDecoder().decode(AdvisorTransferOptions.self, from: data)
+    }
+
+    func transferAdvisor(sectionId: Int, newTeacherId: Int) async throws {
+        let auth = AuthService.shared
+        let teacherId = try auth.requireTeacherId()
+        guard let token = auth.advisorToken else { throw URLError(.userAuthenticationRequired) }
+        _ = try await network.request(
+            url: "/teacher/\(teacherId)/advisor-transfer", method: "POST",
+            body: ["section_id": sectionId, "new_teacher_id": newTeacherId], bearerToken: token
+        )
+        guard auth.advisorToken == token else { throw CancellationError() }
+    }
+
     func dashboardFeatures(teacherId: Int) async throws -> AdvisorDashboardFeatures {
         let data = try await courseReport("/teacher/\(teacherId)/dashboard-features")
         let decoder = JSONDecoder()

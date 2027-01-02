@@ -64,6 +64,7 @@ class TeacherDashboardViewModel: ObservableObject {
                 ? try? service.fetchSubjectStress(teacherId: teacherId) : nil
 
             teacherProfile = await profile
+            if !sections.contains(selectedSection) { selectedSection = "All" }
             advisees = await students ?? []
             atRiskStudents = await atRisk ?? []
             cognitiveAnalytics = await analytics
@@ -78,13 +79,16 @@ class TeacherDashboardViewModel: ObservableObject {
     }
     
     var sections: [String] {
-        ["All"] + (teacherProfile?.advisedSections ?? [])
+        var seen = Set<String>()
+        return ["All"] + (teacherProfile?.advisedSections ?? []).filter { seen.insert($0).inserted }
     }
 
     var filteredAdvisees: [AdviseeStudent] {
         if selectedSection == "All" {
             return advisees
         }
-        return advisees.filter { $0.sectionCode.contains(selectedSection) || selectedSection.contains($0.sectionCode) }
+        return advisees.filter {
+            selectedSection == "\($0.sectionCode) (\($0.semester))" || selectedSection == $0.sectionCode
+        }
     }
 }
